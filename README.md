@@ -2,7 +2,7 @@
 
 **Play it: https://elijaharasavilli.github.io/blackout/**
 
-https://github.com/user-attachments/assets/2f87fa15-3fbe-4102-b4f8-6718845731b5
+https://github.com/user-attachments/assets/b9841a6c-5401-4980-b107-5091acb27dbe
 
 [![The city at night, with the word BLACKOUT written in the windows of its towers](docs/img/hero.webp)](https://elijaharasavilli.github.io/blackout/)
 
