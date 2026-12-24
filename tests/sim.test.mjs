@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { advice, cheapest, cost, evening, play as playEvening, points, share, tonight, verdict } from "../docs/js/evening.js";
 import { Eye } from "../docs/js/camera.js";
 import { channel, finder, layout, shore, DISTRICTS } from "../docs/js/layout.js";
 import { best, play } from "../docs/js/machine.js";
@@ -109,3 +110,14 @@ test("protection never makes an evening shorter", () => { for (const r of table)
 test("the open city falls most often, the rule helps most", () => { assert.ok(lit("open") < lit("guarded") && lit("guarded") < lit("ruled")); assert.ok(lit("ruled") < 40, "it is not perfect, and we say so"); });
 test("the table on the page is the game: same seconds", () => { const s = run(city(), 2); s.attack("power", "lie"); run(s, 60); assert.ok(Math.abs(s.score("open") - untilDark(data, "power", "lie").open) < 0.5); });
 test("the cost of protection is measured", () => { const p = pace(data); for (const c of ["open", "guarded", "ruled"]) assert.ok(p[c] > 0 && p[c] < 60); const r = Object.fromEntries(rescue(data).map((x) => [x.attack, x.seconds])); assert.equal(r.lie, null); assert.equal(r.outage, null); assert.ok(r.silence > r.blank, "waiting for an answer that never comes takes longest"); });
+
+// ---------------------------------------------------------------- protect the city
+const shields = JSON.parse(readFileSync(new URL("../docs/data/shields.json", import.meta.url))), year = Array.from({ length: 60 }, (_, i) => evening(shields, i + 1));
+test("the same evening for everybody on the same day", () => { assert.equal(tonight(new Date(2026, 11, 25, 0, 5)), 1); assert.equal(tonight(new Date(2026, 11, 25, 23, 55)), 1); assert.equal(tonight(new Date(2027, 0, 1, 12)), 8); assert.deepEqual(evening(shields, 5), year[4]); });
+test("60 evenings: six different attacks, the power grid is always hit, and the choice matters", () => {
+  for (const e of year) { assert.equal(new Set(e.plan.map((a) => a.attack)).size, 6); assert.ok(e.plan.some((a) => a.service === "power")); assert.ok(e.rank[0].light - e.rank.at(-1).light > 0.15, `evening ${e.n}`); assert.ok(e.rank.every((r) => cost(shields, r.set) <= e.coins)); }
+  assert.ok(new Set(year.map((e) => e.rank[0].set)).size >= 6, "it must not always be the same answer");
+});
+test("points: 0 without protection, 100 for the best plan, never outside", () => { for (const e of year.slice(0, 12)) { const bare = playEvening(shields, e.moves, 0); assert.equal(points(e, bare, bare), 0); assert.equal(points(e, e.rank[0].light, bare), 100); assert.equal(points(e, 0, bare), 0); assert.equal(points(e, 1, bare), 100); } });
+test("every attack that gets through comes with advice, and the advice is true", () => { for (const attack of Object.keys(shields.attacks)) for (let set = 0; set < 64; set++) { const a = { attack, service: "power" }; if (verdict(shields, set, a) !== "yes") assert.ok(advice(shields, set, a).length > 20); } const best = Object.fromEntries(cheapest(shields).map((x) => [x.attack, x.cost])); assert.equal(best.outage, null); assert.equal(best.sleepy, 1); assert.equal(best.lie, 7); });
+test("the shared text has one square for each attack", () => { const t = share(shields, 0, year[0], 12); assert.equal([...t.split("\n")[1]].length, 6); assert.match(t, /12 of 100/); });

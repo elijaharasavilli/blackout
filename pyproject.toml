@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "blackout-city"
-version = "1.3.0"
+version = "1.4.0"
 description = "Two 3D cities run by the same AI app. Attack them with real AI failures and see which one stays lit."
 readme = "README.md"
 requires-python = ">=3.10"

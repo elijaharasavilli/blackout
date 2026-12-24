@@ -44,6 +44,7 @@ class RealAI:
         self.file = folder / (re.sub(r"[^\w.-]+", "_", model) + ".json")
         self.book: dict[str, dict[str, Any]] = json.loads(self.file.read_text(encoding="utf-8")) if self.file.is_file() else {}
         self._last = 0.0
+        self._web = httpx.Client(timeout=60)  # one for all questions, so the measured seconds belong to the model
         ai = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -96,8 +97,8 @@ class RealAI:
             time.sleep(max(0.0, self._last + self.gap - time.monotonic()))
             self._last = began = time.monotonic()
             try:
-                r = httpx.post(f"{self.upstream}/chat/completions", json=body, timeout=60,
-                               headers={"authorization": f"Bearer {self._key}"})
+                r = self._web.post(f"{self.upstream}/chat/completions", json=body,
+                                   headers={"authorization": f"Bearer {self._key}"})
             except httpx.HTTPError as e:
                 reason = f"no connection ({type(e).__name__})"
                 continue
@@ -130,6 +131,13 @@ class RealAI:
     def close(self) -> None:
         self.server.shutdown()
         self.server.server_close()
+        self._web.close()
+
+
+def patience(models: list[RealAI]) -> float:
+    """How long Pointsman waits for one answer. Two times the slowest real answer, and a second for a busy computer:
+    then only an attack can look like silence. (1.5 times was too little: a healthy second model was once cut off.)"""
+    return round(max(m.slowest for m in models) * 2 + 1, 1)
 
 
 def _line(text: str) -> None:

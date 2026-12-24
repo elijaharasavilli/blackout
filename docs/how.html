@@ -48,6 +48,11 @@ guarded city   app ---> <i>Pointsman</i> ---> ChaosLLM ---> AI
 <p id="cost"></p>
 <table id="r"><tr><th>Attack</th><th>Time until Pointsman had a good answer</th></tr></table>
 </div></section>
+<section><h2>Which protection stops what</h2><div>
+<p>In "Protect the city" you switch on six protections one by one. What they do is not made up: the real app ran with all 64 combinations against 12 failures, on all five services. That makes 3,840 small tests. This is the cheapest way to stop each failure:</p>
+<table id="p"><tr><th>Failure</th><th>Cheapest protection</th><th>Coins</th></tr></table>
+<p>What you can see here: a check alone saves nobody, because after a refused answer the app still needs a new one. Asking again helps only when the problem is short. And the last good plan is cheap, but it gets too old after a few hours.</p>
+</div></section>
 <section><h2>Two attacks beat Pointsman</h2><div>
 <p><b>The confident lie.</b> The plant needs 910 megawatts and the AI says 240. That is a normal number, it fits the schema, so the gateway lets it through. A gateway checks the shape of an answer, it can't know the truth. So I put one rule into the app itself: check the plan before you obey. Is this enough power for the city? If not, the app refuses it and asks a second model. Turn on "Safety rule" in the game to see it.</p>
 <p>This works here because the app can check the answer. Many real decisions are harder to check, and then a person should look at them.</p>
@@ -73,6 +78,7 @@ blackout play --upstream https://api.groq.com/openai/v1 `
 <section><h2>Try it</h2><div><p><a href="./#play">Attack the city</a>, or read the <a href="https://github.com/elijaharasavilli/blackout">code</a>. Made by <a href="https://elijaharasavilli.github.io/">Elijah Arasavilli</a>.</p></div></section>
 </main>
 <script type="module">
+import { cheapest, names as protections } from "./js/evening.js";
 import { pace, rescue, survival } from "./js/results.js";
 const d = await (await fetch("data/runs.json")).json(), held = (r) => Object.values(r).filter((s) => s.during.every((c) => c.effect === "ok")).length, t = document.querySelector("#t");
 for (const [k, a] of Object.entries(d.attacks)) { const r = t.insertRow(), o = held(d.runs[k].open), g = held(d.runs[k].guarded), w = held(d.runs[k].ruled); r.insertCell().textContent = a.title; for (const n of [o, g, w]) { const c = r.insertCell(); c.textContent = `${n} of 5 work`; c.className = n === 5 ? "yes" : "no"; } }
@@ -88,6 +94,8 @@ function grid(city) {
 document.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => grid(b.dataset.c); }); grid("open");
 const p = pace(d), ms = (s) => `${Math.round(s * 1000)} ms`; document.querySelector("#cost").textContent = `When nothing is wrong, a call takes ${ms(p.open)} in the open city, ${ms(p.guarded)} through Pointsman and ${ms(p.ruled)} with the rule. That is the middle value of ${Object.values(d.runs.calm.open).reduce((n, x) => n + x.during.length, 0)} calls for each city on one small computer. It is a hint and not a benchmark.`;
 for (const x of rescue(d)) { const r = document.querySelector("#r").insertRow(); r.insertCell().textContent = d.attacks[x.attack].title; const c = r.insertCell(); c.textContent = x.seconds === null ? "not saved" : `${x.seconds.toFixed(2)} s`; c.className = x.seconds === null ? "no" : "yes"; }
+const sh = await fetch("data/shields.json").then((r) => r.json());
+for (const x of cheapest(sh)) { const r = document.querySelector("#p").insertRow(); r.insertCell().textContent = sh.attacks[x.attack].title; const c = r.insertCell(); c.textContent = x.set === null ? "nothing, the last good plan only buys time" : protections(sh, x.set).join(" + "); c.className = x.set === null ? "no" : "yes"; r.insertCell().textContent = x.cost ?? ""; }
 </script>
 </body>
 </html>

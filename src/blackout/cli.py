@@ -1,4 +1,4 @@
-"""blackout play | test | record"""
+"""blackout play | test | record | shields"""
 
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ import uvicorn
 from . import __version__
 from .engine import Engine, Model
 from .live import create_app, web_folder
-from .real import NoAnswer, RealAI, collect_all
+from .real import NoAnswer, RealAI, collect_all, patience
 from .record import record, save
+from .shield import record_shields
 
 ANSWERS = Path("answers")  # the answers of real models, one file for each. No keys inside.
 
@@ -30,6 +31,7 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     test = sub.add_parser("test", help="run all attacks and print which services survived")
     rec = sub.add_parser("record", help="run all attacks and save them for the website")
     rec.add_argument("-o", "--output", type=Path, default=None)
+    sub.add_parser("shields", help="run all 64 combinations of protections against 12 failures, for the website")
     for s in (play, test, rec):
         s.add_argument("--upstream", help="a real AI API in the OpenAI format, like https://api.groq.com/openai/v1")
         s.add_argument("--model", help="the model that runs the city")
@@ -38,6 +40,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         s.add_argument("--per-minute", type=float, default=8, help="calls each minute to a real API (free Groq allows about 10)")
         s.add_argument("--patience", type=float, default=None, help="seconds Pointsman waits before it switches")
     a = p.parse_args(argv)
+    if a.command == "shields":
+        return a
     if bool(a.upstream) != bool(a.model):
         p.error("--upstream and --model belong together")
     if a.upstream and not a.spare_model:
@@ -61,13 +65,16 @@ def _engine(a: argparse.Namespace) -> Engine:
         collect_all(models)
     except NoAnswer as e:
         sys.exit(str(e))
-    # wait clearly longer than the slowest real answer, so only an attack can look like silence
-    patience = a.patience or max(1.5, round(max(m.slowest for m in models) * 1.5, 1))
-    return Engine(Model(models[0].url, a.model), Model(models[1].url, a.spare_model), patience)
+    return Engine(Model(models[0].url, a.model), Model(models[1].url, a.spare_model), a.patience or patience(models))
 
 
 def main(argv: list[str] | None = None) -> int:
     a = _args(argv)
+    if a.command == "shields":
+        out = web_folder() / "data" / "shields.json"
+        save(record_shields(), out)
+        print(f"Saved to {out}")
+        return 0
     with _engine(a) as engine:
         if a.command == "play":
             url = f"http://127.0.0.1:{a.port}/"

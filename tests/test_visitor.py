@@ -89,7 +89,7 @@ def visitor(request, browser, site):
 
 def test_first_page(visitor):
     visitor.open()
-    for name in ("Show me", "Attack it myself", "Look closer", "Take the helicopter"):
+    for name in ("Show me", "Attack it myself", "Protect it", "Look closer", "Take the helicopter"):
         assert visitor.page.get_by_role("button", name=name, exact=True).first.is_visible()
     assert visitor.outside() == []
     assert visitor.see("document.documentElement.scrollWidth <= innerWidth")
@@ -152,10 +152,64 @@ def test_helicopter(visitor):
     assert v.see("blackout.mode") == "play"
 
 
+def test_protect_the_city(visitor):
+    v = visitor.open("/index.html?film&evening=2")
+    v.press("Protect it")
+    v.page.wait_for_selector("#shields button")
+    v.wait(4)
+    assert v.outside() == []
+    assert v.page.locator("#coming li").count() == 6
+    v.page.locator("#shields button", has_text="Second AI").click()
+    assert v.page.locator("#coins").inner_text() == "3 of 7 coins left"
+    v.page.locator("#shields button", has_text="Safety rule").click()
+    assert v.page.locator("#shields button:disabled").count() == 4, "no coins left"
+    v.press("Start the evening")
+    v.wait(20)
+    assert v.outside() == []
+    v.press("Faster")
+    v.wait(12)
+    assert v.page.locator("#result").is_visible()
+    assert v.page.locator("#result h2").inner_text() == "100 of 100 points"
+    assert v.page.locator("#result li").count() == 6
+    v.press("Try again")
+    v.press("Start the evening")
+    v.wait(10)
+    v.press("Stop")
+    v.press("Another evening")
+    v.press("Attack instead")
+    v.wait(1)
+    assert v.see("blackout.mode") == "play"
+
+
+def test_nothing_chosen_is_no_points(browser, site):
+    v = Visitor(browser, site, "laptop").open("/index.html?film&evening=5#protect")
+    v.page.wait_for_selector("#shields button")
+    v.press("Start the evening")
+    v.wait(64)
+    assert v.page.locator("#result h2").inner_text() == "0 of 100 points"
+    assert v.page.locator("#result small").count() >= 2, "it explains what would have helped"
+    v.context.close()
+    assert v.errors == []
+
+
+def test_quality_switch(browser, site):
+    v = Visitor(browser, site, "laptop").open()
+    before = v.see("blackout.quality")
+    seen = []
+    for _ in range(3):
+        v.page.locator("#quality").click()
+        v.wait(0.1)
+        seen.append(v.page.locator("#quality").inner_text())
+    assert before is not None and seen == ["Quality: high", "Quality: medium", "Quality: low"]
+    v.context.close()
+    assert v.errors == []
+
+
 def test_results_page(visitor):
     v = visitor.open("/how.html")
     v.page.wait_for_function("document.querySelectorAll('#d b').length === 40")
     assert v.page.locator("#t tr").count() == 9
+    v.page.wait_for_function("document.querySelectorAll('#p tr').length === 13")
     sums = []
     for name in ("Open city", "Pointsman", "And the rule"):
         v.press(name)

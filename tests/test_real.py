@@ -1,14 +1,16 @@
 """A stand in for a real API: it is busy at first, and sometimes answers with words instead of a tool call."""
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
 
 from blackout import cli
 from blackout.engine import Engine, Model
 from blackout.practice import answer
-from blackout.real import NoAnswer, RealAI, collect_all
+from blackout.real import NoAnswer, RealAI, collect_all, patience
 
 
 @pytest.fixture
@@ -83,3 +85,25 @@ def test_command_line_needs_a_key_and_two_models(monkeypatch):
     monkeypatch.setenv("BLACKOUT_KEY", "k")
     with pytest.raises(SystemExit, match="two different"):
         cli.main([*line, "a"])
+
+
+def test_a_slow_laptop_does_not_cut_off_a_healthy_second_model(api, tmp_path, monkeypatch):
+    """It happened on a real laptop: the model needed 1.5 s, the computer 0.8 s more, and Pointsman gave up at 2.3 s."""
+    post = httpx.post
+
+    def slow(url, **k):
+        time.sleep(0.8)
+        return post(url, **k)
+
+    models = [ai(api, tmp_path, "m/one"), ai(api, tmp_path, "m/two")]
+    collect_all(models)
+    for m in models:
+        for kept in m.book.values():
+            kept["seconds"] = 1.5
+    assert patience(models) == 4.0
+    monkeypatch.setattr(httpx, "post", slow)
+    with Engine(Model(models[0].url, "m/one"), Model(models[1].url, "m/two"), patience(models)) as e:
+        for attack in ("silence", "overload"):
+            e.forget()
+            e.attack("trains", attack)
+            assert e.call("guarded", "trains", 0).effect == "ok"

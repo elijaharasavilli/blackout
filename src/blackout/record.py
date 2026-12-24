@@ -27,8 +27,8 @@ def _series(e: Engine, city: str, attack: str | None, watch: float) -> dict[str,
         for s in SERVICES:
             e.call(city, s, 0)
 
-    def one(service: str) -> list[dict[str, Any]]:
-        return [e.call(city, service, i, watch if city == "open" else None).to_dict() for i in range(DURING)]
+    def one(service: str, first: int = 0, calls: int = DURING) -> list[dict[str, Any]]:
+        return [e.call(city, service, first + i, watch if city == "open" else None).to_dict() for i in range(calls)]
 
     with ThreadPoolExecutor(len(SERVICES)) as pool:
         for s in SERVICES:
@@ -36,8 +36,7 @@ def _series(e: Engine, city: str, attack: str | None, watch: float) -> dict[str,
         during = dict(zip(SERVICES, pool.map(one, SERVICES), strict=True))
         for s in SERVICES:
             e.attack(s, None)
-        after = {s: [e.call(city, s, DURING + i, watch if city == "open" else None).to_dict() for i in range(AFTER)]
-                 for s in SERVICES} if attack else {s: [] for s in SERVICES}
+        after = dict(zip(SERVICES, pool.map(lambda s: one(s, DURING, AFTER if attack else 0), SERVICES), strict=True))
     return {s: {"during": during[s], "after": after[s]} for s in SERVICES}
 
 

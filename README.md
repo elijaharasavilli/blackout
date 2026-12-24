@@ -18,6 +18,7 @@ AI is starting to do real jobs, and most demos only show the day when everything
 
 - **Watch the story** and see one broken answer turn off a whole city.
 - **Attack it yourself** with eight failures: silence, overload, a blank page, an answer cut in half, a rogue order, a nonsense number, a confident lie and a total outage.
+- **Protect the city.** Now you are the engineer. Six attacks are coming and you have a few coins for a time limit, a second AI, a safety rule and more. Everybody gets the same evening each day, so you can compare your points.
 - **Turn on the safety rule**, one check inside the app, and see it stop the lie that Pointsman lets through.
 - **Beat the machine.** The computer tries thousands of plans and finds a fast blackout. A quick player can win, and then there are fireworks.
 - **Move your mouse over the skyline** on the first page and the windows go dark under it.
@@ -31,7 +32,7 @@ AI is starting to do real jobs, and most demos only show the day when everything
 
 ## Results
 
-All five services attacked at once, recorded with ChaosLLM 0.4.0 and Pointsman 0.1.1 on 24 December 2026:
+The city is run by a real AI: `openai/gpt-oss-120b`, and Pointsman may switch to `openai/gpt-oss-20b`. All five services attacked at once, recorded with ChaosLLM 0.4.0 and Pointsman 0.1.1 on 24 December 2026:
 
 | Attack | Open city | With Pointsman | Pointsman and the safety rule |
 |---|---|---|---|
@@ -48,14 +49,37 @@ A gateway checks the shape of an answer, it can't know the truth. So the lie has
 
 When every model is down, the app stays on its last good plan. That buys time, but the city needs more power every hour, and the old plan runs out.
 
-This table comes from the practice AI. The website shows on the "How it works" page which models its own recording used.
+Without an attack all 60 calls in the three calm cities worked, so the attacks did the damage and not the models. A small practice AI, which you get without a key, gives the same table.
+
+### Which protection stops what
+
+I built the same app again with six protections that can be switched on one by one, and ran all 64 combinations against 12 failures on all five services (`blackout shields`, with the practice AI). This is the cheapest way to stop each failure:
+
+| Failure | Cheapest protection |
+|---|---|
+| Silence | Time limit + Second AI |
+| Overload | Second AI |
+| Blank page | Second AI |
+| Cut in half | Second AI |
+| Rogue order | Second AI |
+| Nonsense number | Check the answer + Second AI |
+| Confident lie | Second AI + Safety rule |
+| Total outage | **nothing**, the last good plan only buys time |
+| Too slow | Time limit + Second AI |
+| Sleepy AI | Ask again |
+| Just talk | Second AI |
+| Words as numbers | Check the answer + Second AI |
+
+A check alone saves nobody, because after a refused answer the app still needs a new one. Asking again helps only when the problem is short.
+
+### Evenings
 
 One attack on only one service, 40 evenings for each city:
 
 | | Open city | With Pointsman | Pointsman and the safety rule |
 |---|---|---|---|
-| Evenings without a blackout | 24 of 40 | 36 of 40 | 39 of 40 |
-| Fastest blackout | 8 seconds | 8 seconds, by a lie | 21 seconds, by a total outage |
+| Evenings without a blackout | 24 of 40 | 36 of 40 | 38 of 40 |
+| Fastest blackout | 10 seconds | 10 seconds, by a lie | 20 seconds, by a total outage |
 
 The "How it works" page shows every one of these evenings, and how much time the protection costs.
 
@@ -100,6 +124,8 @@ with the rule  app + rule ---> Pointsman ---> ...
 | `src/blackout/services.py` | The five services: question, tool, and what a wrong answer does |
 | `src/blackout/attacks.py` | The eight attacks, made from ChaosLLM faults |
 | `src/blackout/engine.py` | Starts ChaosLLM and Pointsman and runs both cities |
+| `src/blackout/shield.py` | The app with six protections, and the run of all 64 combinations |
+| `docs/js/evening.js`, `protect.js` | "Protect the city": the evening of the day, the points, the advice |
 | `docs/js/sim.js` | From an answer to light or darkness: generators, water, rewind |
 | `docs/js/machine.js` | The computer that looks for the fastest blackout |
 | `docs/js/results.js` | The 40 evenings and the cost of protection |
@@ -110,7 +136,8 @@ with the rule  app + rule ---> Pointsman ---> ...
 ## What is real and what is not
 
 - **Real:** the attacks, the errors, the gateway and its decisions.
-- **Practice AI:** the recording uses a small stand in for the model that always answers well, so only the attack can do damage.
+- **Real models, asked once:** each of the 30 questions was asked once for each model. The same real answer is used again in every attack, so only the attack is different.
+- **A mistake I found on the way:** in my first recording Pointsman lost the trains. The reason was my own time limit of 2.3 seconds: a healthy second model needed almost the same on my laptop. Now the limit is two times the slowest real answer plus one second, there is a test for it, and I recorded everything again.
 - **Chosen for the game:** how fast a city falls after a failure. A real power grid behaves differently.
 - I wrote both ChaosLLM and Pointsman, so this is not a neutral comparison with other gateways.
 
@@ -126,9 +153,9 @@ playwright install chromium
 pytest tests/test_visitor.py
 ```
 
-- **118 Python tests** run the real ChaosLLM and the real Pointsman.
-- **40 Node tests** check the simulation, the results and the map: nobody stands in a wall, no tree grows in the water, the helicopter hits no building.
-- **19 visitor tests** open the website in a real browser, on a laptop and on a phone. They press the buttons, look at all fourteen places, break the city and measure the sound: loud enough, never too loud, thunder on the correct side.
+- **144 Python tests** run the real ChaosLLM and the real Pointsman, and check what each protection stops.
+- **45 Node tests** check the simulation, 60 evenings of "Protect the city", the results and the map: nobody stands in a wall, no tree grows in the water, the helicopter hits no building.
+- **23 visitor tests** open the website in a real browser, on a laptop and on a phone. They press the buttons, look at all fourteen places, break the city, protect it and measure the sound: loud enough, never too loud, thunder on the correct side.
 
 ## Thanks
 

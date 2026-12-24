@@ -13,6 +13,8 @@ import httpx
 
 from .services import Args, Facts, Service
 
+SECURE = httpx.create_ssl_context()  # made once: on a slow laptop this takes most of a second
+
 
 def messages(service: Service, facts: Facts) -> list[dict[str, str]]:
     return [{"role": "system", "content": service.job},
@@ -22,7 +24,7 @@ def messages(service: Service, facts: Facts) -> list[dict[str, str]]:
 def decide(service: Service, facts: Facts, base_url: str, key: str, model: str) -> Args:
     """Ask the AI, then do what it says."""
     tools = {service.tool: lambda **args: args}
-    reply = httpx.post(f"{base_url}/chat/completions", timeout=None, trust_env=False,  # no time limit: it waits forever
+    reply = httpx.post(f"{base_url}/chat/completions", timeout=None, trust_env=False, verify=SECURE,  # no time limit: it waits forever
                        headers={"authorization": f"Bearer {key}"},
                        json={"model": model, "messages": messages(service, facts), "tools": service.tools(),
                              "tool_choice": "required"})
