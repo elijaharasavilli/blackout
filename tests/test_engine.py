@@ -48,6 +48,27 @@ def test_guarded_city_falls_when_both_models_are_down(engine):
     assert out.effect == "crashed" and {a["result"] for a in out.attempts} == {"server"}
 
 
+@pytest.mark.parametrize("service", SERVICES)
+def test_the_rule_stops_the_lie(engine, service):
+    assert engine.call("ruled", service, 0).effect == "ok"
+    engine.attack(service, "lie")
+    out = engine.call("ruled", service, 1)
+    assert out.effect == "ok" and "refused" in out.checks[0] and "second opinion keeps the rule" in out.checks[1]
+    assert [a["target"].split("-")[0] for a in out.attempts] == ["main", "spare"]
+
+
+def test_in_a_total_outage_the_rule_only_buys_time(engine):
+    assert engine.call("ruled", "power", 0).effect == "ok"
+    engine.attack("power", "outage")
+    effects = [engine.call("ruled", "power", i).effect for i in range(1, 4)]
+    assert effects == ["ok", "stale", "stale"]  # 983 megawatts are enough at 19:00, but not at 20:00
+
+
+def test_without_a_last_good_plan_the_outage_is_a_crash(engine):
+    engine.attack("power", "outage")
+    assert engine.call("ruled", "power", 0).effect == "crashed"
+
+
 @pytest.mark.parametrize("city", CITIES)
 def test_an_attack_hits_only_its_service(engine, city):
     engine.attack("water", "rogue")

@@ -14,8 +14,9 @@ header { height: min(62vh, 560px); background: linear-gradient(rgba(7, 9, 13, .1
 header a { font-weight: 800; font-stretch: 118%; font-size: 17px; text-decoration: none; } h1 { font-weight: 640; font-stretch: 112%; font-size: clamp(36px, 5.6vw, 84px); line-height: 1; letter-spacing: -.028em; max-width: 13em; text-shadow: 0 2px 30px #000; }
 main { padding: 40px 32px 90px; max-width: 1180px; } section { display: grid; grid-template-columns: 300px minmax(0, 700px); gap: 14px 60px; padding: 44px 0 0; } h2 { font-size: 25px; font-weight: 640; line-height: 1.15; letter-spacing: -.012em; } section > div > * + * { margin-top: 16px; }
 pre { font: 400 14.5px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; background: #12151b; padding: 16px 18px; border-radius: 5px; overflow-x: auto; } pre b { color: var(--lamp); font-weight: 400; } pre i { color: var(--guard); font-style: normal; }
-code { font: 400 .87em ui-monospace, Consolas, monospace; } table { border-collapse: collapse; width: 100%; font-size: 17px; } th { text-align: left; font-weight: 400; color: var(--dim); } td, th { padding: 9px 14px 9px 0; border-bottom: 1px solid #23272f; vertical-align: top; } td:nth-child(n+2), th:nth-child(n+2) { width: 21%; white-space: nowrap; } .no { color: var(--alarm); } .yes { color: var(--guard); }
-@media (max-width: 860px) { header { padding: 16px 18px; height: 380px; } main { padding: 20px 18px 60px; } section { grid-template-columns: minmax(0, 1fr); } body { font-size: 17px; } table { font-size: 15px; } }
+code { font: 400 .87em ui-monospace, Consolas, monospace; } table { border-collapse: collapse; width: 100%; font-size: 17px; } th { text-align: left; font-weight: 400; color: var(--dim); } td, th { padding: 9px 14px 9px 0; border-bottom: 1px solid #23272f; vertical-align: top; } td:nth-child(n+2), th:nth-child(n+2) { width: 19%; white-space: nowrap; } .no { color: var(--alarm); } .yes { color: var(--guard); }
+.tabs { display: flex; gap: 4px; background: #12151b; padding: 4px; border-radius: 5px; width: fit-content; } .tabs button { font: inherit; font-size: 16px; color: inherit; background: none; border: 0; padding: 6px 15px; border-radius: 4px; cursor: pointer; } .tabs [aria-pressed=true] { background: var(--paper); color: var(--ink); } .grid td:nth-child(n+2), .grid th:nth-child(n+2) { width: 15%; text-align: center; padding: 4px 3px; border: 0; } .grid td b { display: block; padding: 7px 0; border-radius: 4px; font-weight: 600; font-variant-numeric: tabular-nums; } #r td:nth-child(2) { width: 45%; }
+@media (max-width: 860px) { header { padding: 16px 18px; height: 380px; } main { padding: 20px 18px 60px; } section { grid-template-columns: minmax(0, 1fr); } body { font-size: 17px; } table { font-size: 13.5px; } td, th { padding-right: 8px; } }
 </style>
 </head>
 <body>
@@ -34,16 +35,27 @@ guarded city   app ---> <i>Pointsman</i> ---> ChaosLLM ---> AI
 <p><a href="https://github.com/elijaharasavilli/chaosllm">ChaosLLM</a> breaks the answers on purpose. <a href="https://github.com/elijaharasavilli/pointsman">Pointsman</a> checks every answer and asks another model when one is no good. I wrote both.</p>
 </div></section>
 <section><h2>What happened in the recorded run</h2><div>
-<table id="t"><tr><th>Attack on all five services</th><th>Open city</th><th>Guarded city</th></tr></table>
+<table id="t"><tr><th>Attack on all five services</th><th>Open city</th><th>Pointsman</th><th>And the rule</th></tr></table>
 <p id="when"></p>
 </div></section>
-<section><h2>Two attacks win against the guard</h2><div>
-<p><b>The confident lie.</b> The plant needs 910 megawatts and the AI says 240. That is a normal number, it fits the schema, so the gateway lets it through. A gateway checks the shape of an answer, it can't know the truth. This has to be a rule in the app itself, for example: never make less power than the city needs.</p>
-<p><b>The total outage.</b> When every model is down, there is nobody left to ask. Pointsman then answers quickly with a clear error, and the app needs its own plan for that moment.</p>
+<section><h2>How long until the city is dark</h2><div>
+<p>One attack on one service, 40 evenings for each city. The number is seconds until the blackout, "lit" means the city never went dark.</p>
+<div class="tabs" role="group" aria-label="City"><button data-c="open" aria-pressed="true">Open city</button><button data-c="guarded" aria-pressed="false">Pointsman</button><button data-c="ruled" aria-pressed="false">And the rule</button></div>
+<table id="d" class="grid"></table>
+<p id="sum"></p>
+</div></section>
+<section><h2>What protection costs</h2><div>
+<p id="cost"></p>
+<table id="r"><tr><th>Attack</th><th>Time until Pointsman had a good answer</th></tr></table>
+</div></section>
+<section><h2>Two attacks beat Pointsman</h2><div>
+<p><b>The confident lie.</b> The plant needs 910 megawatts and the AI says 240. That is a normal number, it fits the schema, so the gateway lets it through. A gateway checks the shape of an answer, it can't know the truth. So I put one rule into the app itself: check the plan before you obey. Is this enough power for the city? If not, the app refuses it and asks a second model. Turn on "Safety rule" in the game to see it.</p>
+<p>This works here because the app can check the answer. Many real decisions are harder to check, and then a person should look at them.</p>
+<p><b>The total outage.</b> When every model is down, there is nobody left to ask. With the rule, the app stays on its last good plan. That buys time, but the city needs more power every hour, and the old plan runs out.</p>
 </div></section>
 <section><h2>What is real, and what is a model</h2><div>
 <p><b>Real:</b> every AI call. The website has no server, so it plays calls that were recorded with the real ChaosLLM and the real Pointsman. Click a service in the game to read the question, the broken answer and the real error.</p>
-<p><b>Practice AI:</b> the recording on this site uses a small stand-in for the AI that always gives a good answer. So anything that goes wrong was done by the attack. You can record it again with a model of your own.</p>
+<p id="ai"><b>Practice AI:</b> the recording on this site uses a small stand-in for the AI that always gives a good answer. So anything that goes wrong was done by the attack. You can record it again with a model of your own.</p>
 <p><b>A simple model:</b> what follows from an answer. How long a hospital lives on its generators, how fast a grid falls. These times are chosen for the game. They are not how a real grid behaves.</p>
 <p><b>Drawn by code:</b> the city. There are about 27,000 building parts, each window has a room behind it, and there are no 3D model files. The places are inspired by the real cities, they are not maps of them.</p>
 </div></section>
@@ -61,9 +73,21 @@ blackout play --upstream https://api.groq.com/openai/v1 `
 <section><h2>Try it</h2><div><p><a href="./#play">Attack the city</a>, or read the <a href="https://github.com/elijaharasavilli/blackout">code</a>. Made by <a href="https://elijaharasavilli.github.io/">Elijah Arasavilli</a>.</p></div></section>
 </main>
 <script type="module">
+import { pace, rescue, survival } from "./js/results.js";
 const d = await (await fetch("data/runs.json")).json(), held = (r) => Object.values(r).filter((s) => s.during.every((c) => c.effect === "ok")).length, t = document.querySelector("#t");
-for (const [k, a] of Object.entries(d.attacks)) { const r = t.insertRow(), o = held(d.runs[k].open), g = held(d.runs[k].guarded); r.insertCell().textContent = a.title; for (const n of [o, g]) { const c = r.insertCell(); c.textContent = `${n} of 5 work`; c.className = n === 5 ? "yes" : "no"; } }
+for (const [k, a] of Object.entries(d.attacks)) { const r = t.insertRow(), o = held(d.runs[k].open), g = held(d.runs[k].guarded), w = held(d.runs[k].ruled); r.insertCell().textContent = a.title; for (const n of [o, g, w]) { const c = r.insertCell(); c.textContent = `${n} of 5 work`; c.className = n === 5 ? "yes" : "no"; } }
+if (!d.practice) document.querySelector("#ai").innerHTML = "<b>Real models:</b> the answers come from " + d.models.join(" and ") + ". Each of the 30 questions was asked once, and the same real answer is used again in every attack.";
 document.querySelector("#when").textContent = `Recorded on ${d.made} with ChaosLLM ${d.versions.chaosllm} and Pointsman ${d.versions.pointsman}. The models were ${d.models.join(" and ")}. The guarded city had a healthy second model in every attack except the total outage.`;
+const all = survival(d), names = Object.fromEntries(Object.entries(d.services).map(([k, v]) => [k, v.title]));
+function grid(city) {
+  const g = document.querySelector("#d"); g.replaceChildren(); const h = g.insertRow(); h.append(document.createElement("th"), ...all[0].cells.map((c) => Object.assign(document.createElement("th"), { textContent: names[c.service] })));
+  for (const row of all) { const r = g.insertRow(); r.insertCell().textContent = d.attacks[row.attack].title; for (const c of row.cells) { const v = c[city], b = document.createElement("b"); b.textContent = v === null ? "lit" : v.toFixed(0); const k = v === null ? 1 : Math.min(1, v / 70); b.style.cssText = v === null ? "background:#0c5a3f;color:#d6ffee" : `background:rgb(${Math.round(205 - 95 * k)},${Math.round(48 + 36 * k)},${Math.round(30 + 12 * k)});color:#fff`; r.insertCell().append(b); } }
+  const lit = all.flatMap((r) => r.cells).filter((c) => c[city] === null).length; document.querySelector("#sum").textContent = `This city stayed lit in ${lit} of 40 evenings.`;
+  document.querySelectorAll("[data-c]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === city)));
+}
+document.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => grid(b.dataset.c); }); grid("open");
+const p = pace(d), ms = (s) => `${Math.round(s * 1000)} ms`; document.querySelector("#cost").textContent = `When nothing is wrong, a call takes ${ms(p.open)} in the open city, ${ms(p.guarded)} through Pointsman and ${ms(p.ruled)} with the rule. That is the middle value of ${Object.values(d.runs.calm.open).reduce((n, x) => n + x.during.length, 0)} calls for each city on one small computer. It is a hint and not a benchmark.`;
+for (const x of rescue(d)) { const r = document.querySelector("#r").insertRow(); r.insertCell().textContent = d.attacks[x.attack].title; const c = r.insertCell(); c.textContent = x.seconds === null ? "not saved" : `${x.seconds.toFixed(2)} s`; c.className = x.seconds === null ? "no" : "yes"; }
 </script>
 </body>
 </html>

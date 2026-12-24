@@ -7,10 +7,14 @@ uniform float uAll;        // power of the whole city
 uniform vec3 uMoon;
 uniform float uFlash;      // a transformer explodes: light for a moment
 uniform vec3 uFlashAt;
+uniform float uStorm;      // rain, low clouds, no stars
+uniform float uBolt;       // light of a lightning strike
+uniform vec2 uBoltAt;      // its direction and its shape
 const vec3 GLOW[5] = vec3[5](vec3(1.0,.66,.62), vec3(1.0,.80,.55), vec3(1.0,.70,.36), vec3(1.0,.62,.30), vec3(1.0,.74,.46));
 float hash(float n){ return fract(sin(n)*43758.5453); }
 float hash2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y); }
+float sq(float x){ return x*x; }
 float power(int d){ return uP[d]; }
 /** Is the block with this threshold still lit? It fights for a moment before it goes. */
 float isOn(int d, float thr){
@@ -24,16 +28,17 @@ vec3 skyBase(vec3 d){
   vec3 night=mix(vec3(.018,.030,.058),vec3(.0035,.0065,.016),pow(h,.42));
   vec3 haze=mix(vec3(.016,.026,.046),vec3(.026,.032,.056),uAll);
   night+=haze*exp(-h*5.)+vec3(.066,.040,.022)*uAll*exp(-h*20.);
+  night=mix(night,vec3(.0075,.0105,.016)+haze*.85*exp(-h*2.2),uStorm*.8)+vec3(.13,.16,.25)*uBolt*(.3+.7*exp(-h*2.4));
   return night;
 }
 vec3 fogged(vec3 c, float dist, vec3 dir){
-  float f=1.-exp(-pow(dist*.00021,1.5))*(1.-smoothstep(4200.,6900.,dist)); float hz=1.-smoothstep(2500.,6000.,dist);
+  float f=1.-exp(-pow(dist*.00021*(1.+uStorm*.9),1.5))*(1.-smoothstep(4200.,6900.,dist)); float hz=1.-smoothstep(2500.,6000.,dist);
   vec3 fogc=skyBase(vec3(dir.x,max(dir.y,.0)*.6+.045*hz,dir.z));
   return mix(c,fogc,f);
 }
 vec3 flashLight(vec3 p, vec3 n){
   vec3 l=uFlashAt-p; float d=length(l);
-  return vec3(.45,.75,1.)*uFlash*900./(d*d*.02+60.)*(.35+.65*max(dot(n,l/d),0.));
+  return vec3(.45,.75,1.)*uFlash*900./(d*d*.02+60.)*(.35+.65*max(dot(n,l/d),0.))+vec3(.42,.54,.85)*uBolt*(.10+.75*max(dot(n,normalize(vec3(sin(uBoltAt.x),.55,-cos(uBoltAt.x)))),0.));
 }
 `;
 
@@ -61,7 +66,7 @@ void main(){
 export const FACADE_F = COMMON + /* glsl */ `
 in vec3 vW; in vec3 vN; in vec3 vT; in vec2 vUV; in float vWide; in float vTop; in float vUp;
 flat in vec4 vC; flat in float vH; flat in float vY0;
-uniform sampler2D uTitle; uniform mat4 uTitleM; uniform float uTitleOn; uniform float uSimple;
+uniform sampler2D uTitle; uniform mat4 uTitleM; uniform float uTitleOn; uniform vec4 uHand; uniform float uSimple;
 layout(location=0) out vec4 o;
 
 struct Look { vec3 wall; vec2 cell; vec2 win; float lit; float cool; float glass; float flood; };
@@ -73,7 +78,7 @@ Look look(int s, float seed){
   if(s==4) return Look(vec3(.055,.062,.075), vec2(3.2,3.4), vec2(.30,.46), .30, .05, .10, 0.);
   if(s==5) return Look(mix(vec3(.13,.125,.12),vec3(.075,.08,.09),seed),   vec2(3.1,3.1), vec2(.74,.50), .50, .55, .35, 0.);
   if(s==6) return Look(mix(vec3(.05,.06,.075),vec3(.09,.082,.07),seed),   vec2(2.2,3.6), vec2(.90,.66), .34, .34, .9, .16);
-  if(s==8) return Look(vec3(.23,.175,.105), vec2(2.1,5.2), vec2(.34,.74), .55, .0, .1, 1.5);
+  if(s==8) return Look(vec3(.23,.175,.105), vec2(1.62,5.2), vec2(.36,.80), .07, .0, .1, 1.25);
   if(s==9) return Look(vec3(.24,.25,.26), vec2(3.0,3.6), vec2(.78,.52), .80, .85, .4, .5);
   return Look(vec3(.05,.052,.056), vec2(1e4), vec2(0.), 0., 0., .0, 0.);
 }
@@ -107,7 +112,7 @@ void main(){
   vec3 wall=L.wall*grime;
 
   // light that falls on the walls: moon, sky, and the street below
-  float moon=max(dot(N,uMoon),0.);
+  float moon=max(dot(N,uMoon),0.)*(1.-uStorm*.85);
   vec3 light=vec3(.055,.075,.115)*(.55+.45*N.y)+vec3(.30,.38,.52)*moon*.42;
   float street=exp(-max(vW.y,0.)/15.)*(1.-vTop);
   light+=glow*(street*1.35+exp(-vW.y/90.)*.10)*on;
@@ -171,6 +176,15 @@ void main(){
     if(style==3){ float bal=smoothstep(.86,.9,f.y)*step(1.,mod(id.y,5.)); stone*=1.-.45*smoothstep(.04,.0,abs(f.y-.08)); stone=mix(stone,stone*1.25,bal); pane*=1.-.55*step(f.y,.32)*step(.5,fract(f.x*cell.x*5.))*step(far,.3)*step(3.,4.-abs(mod(id.y,4.)-1.)); }
     if(style==8) stone*=.75+.5*smoothstep(.5,.75,a.x);
     if(style==0||style==6) stone=mix(stone,refl*fres*.7+stone,.5);
+    if(far<.35&&uSimple<.5){ // close by: bricks, stone blocks, joints, dirt under the sills
+      float near_=1.-smoothstep(.10,.35,far); vec2 q=vUV; float line=1., tone=1.;
+      if(style==2){ vec2 b=q/vec2(.46,.15); b.x+=.5*mod(floor(b.y),2.); vec2 e=abs(fract(b)-.5); float pw=max(fwidth(b.x),fwidth(b.y)); float show=1.-smoothstep(.3,.8,pw); line=1.-.38*show*max(smoothstep(.42,.48,e.x),smoothstep(.34,.46,e.y)); tone=1.+(hash2(floor(b)+seed*9.)-.5)*.5*show; }
+      else if(style==3||style==8||style==1){ vec2 b=q/vec2(1.5,.62); b.x+=.5*mod(floor(b.y),2.); vec2 e=abs(fract(b)-.5); float pw=max(fwidth(b.x),fwidth(b.y)); float show=1.-smoothstep(.25,.7,pw); line=1.-.30*show*max(smoothstep(.475,.495,e.x),smoothstep(.45,.49,e.y)); tone=1.+(hash2(floor(b)+seed*5.)-.5)*.16*show; }
+      else if(style==5||style==9){ vec2 e=abs(fract(q/vec2(1.55,3.1))-.5); line=1.-.22*max(smoothstep(.485,.498,e.x),smoothstep(.485,.498,e.y)); }
+      float streak=vnoise(vec2(q.x*2.6+seed*40.,q.y*.10))*vnoise(vec2(q.x*7.+seed*9.,q.y*.3)); stone*=mix(1.,line*tone*(1.12-.55*streak),near_);
+      vec2 m=abs(f-.5)*cell; float bar=max(style==0||style==6?0.:1.-smoothstep(.025,.045,m.x),(style==3||style==2||style==8)?1.-smoothstep(.02,.04,abs(m.y-cell.y*.10)):0.); pane=mix(pane,stone*.75+vec3(.01),bar*near_*(ground>.5?0.:1.));
+      if(ground>.5&&style!=8){ float board=smoothstep(.70,.74,f.y)*(1.-smoothstep(.90,.93,f.y)); float hs=hash(floor(id.x/2.)*7.1+seed*31.); vec3 paintc=.5+.5*cos(6.283*(hs+vec3(0.,.33,.67))); if(style!=5) paintc=mix(vec3(dot(paintc,vec3(.33))),paintc,.30)*mix(vec3(1.,.72,.42),vec3(.85,.9,1.),step(.7,hs))*.8; board*=step(.35,hash(hs*77.)); pane=mix(pane,paintc*paintc*(on*1.5*(.6+.4*step(.3,vnoise(vec2(q.x*3.4,floor(q.y*9.)))))+.03),board*near_*.85); }
+    }
     float edge=smoothstep(win.y+.22,win.y,a.y)*smoothstep(win.x+.2,win.x,a.x); stone*=1.-.35*edge*(1.-glassMask);
     c=mix(stone,pane,glassMask);
     // BLACKOUT written across the skyline, one window at a time
@@ -182,6 +196,8 @@ void main(){
         float m=smoothstep(.35,.65,ink);
         vec3 plain=mix(stone,vec3(.006,.008,.011)+refl*fres+inside*power*.22,glassMask);
         vec3 letter=mix(stone*1.3,vec3(1.,.72,.40)*(1.9+.8*hash(key*5.))*on,glassMask);
+        // the hand of darkness: windows near the pointer go out, one by one
+        float reach=length((tuv-uHand.xy)*vec2(uHand.w,1.)); float gone=uHand.z*(1.-smoothstep(.10,.23,reach+hash(key*23.)*.07)); letter*=1.-gone*.97; plain=mix(plain,stone*.6,gone*glassMask);
         c=mix(c,mix(plain,letter,m),uTitleOn);
       }
     }
@@ -210,11 +226,12 @@ void main(){
   float on=isOn(d,thr);
   vec3 moon=vec3(.10,.13,.19)*(.5+.5*uMoon.y);
   vec3 L=moon+flashLight(vW,vec3(0.,1.,0.));
-  float pool=lamp*lamp*8.+lamp*2.6+road*.55;
+  float pool=lamp*lamp*8.+lamp*2.6+road*.55; pool=mix(pool,pool/(1.+pool*.55),1.-smoothstep(150.,700.,dist));
   L+=GLOW[d]*GLOW[d]*pool*on;
   c*=L*1.6;
+  if(dist<260.){ vec2 b=vW.xz/1.2; vec2 e=abs(fract(b)-.5); float pw=max(fwidth(b.x),fwidth(b.y)); float show=(1.-smoothstep(.2,.7,pw))*(1.-road); c*=1.-.25*show*max(smoothstep(.47,.495,e.x),smoothstep(.47,.495,e.y)); c*=1.+(hash2(floor(b))-.5)*.22*show; }
   // wet tarmac: it mirrors the sky and smears the lamps
-  float wet=road*(.35+.65*smoothstep(.35,.75,vnoise(vW.xz*.045)));
+  float wet=mix(road*(.35+.65*smoothstep(.35,.75,vnoise(vW.xz*.045))),road*.9+.35,uStorm); wet*=1.+uStorm*.8*(fine-.5);
   float fr=pow(1.-max(-V.y,0.),4.);
   c+=wet*(skyBase(reflect(V,vec3(0.,1.,0.)))*(.10+fr)+GLOW[d]*GLOW[d]*on*lamp*(.16+.8*fr)*(.6+.5*fine));
   // the promenade
@@ -246,8 +263,15 @@ void main(){
   float m=dot(d,uMoon); float disc=smoothstep(.99972,.99980,m);
   vec2 mp=(d-uMoon*m).xy*60.; float mare=.72+.4*vnoise(mp*3.4+2.);
   c=mix(c,vec3(1.35,1.32,1.22)*mare,disc); c+=vec3(.30,.36,.46)*(pow(max(m,0.),1500.)*.8+pow(max(m,0.),90.)*.10);
+  { // the storm: heavy clouds, lit from below by the city and from inside by the lightning
+    vec2 q2=d.xz/(d.y+.16)*.9+uTime*.02; float n=vnoise(q2*1.1)*.5+vnoise(q2*2.7+3.)*.3+vnoise(q2*6.3)*.2; vec3 heavy=mix(vec3(.004,.006,.010),vec3(.030,.036,.050),n*n*1.5)+vec3(.060,.040,.026)*uAll*n*exp(-d.y*2.2);
+    float az=atan(sin(sp.x-uBoltAt.x),cos(sp.x-uBoltAt.x)); heavy+=vec3(.34,.42,.72)*uBolt*(n*.8+.1)*exp(-az*az*2.2);
+    c=mix(c,heavy,uStorm*smoothstep(-.02,.10,d.y)*.96);
+    float s1=uBoltAt.y, y=sp.y, w1=abs(az-(vnoise(vec2(y*8.+s1,s1))-.5)*.34*y*2.-(vnoise(vec2(y*46.,s1+4.))-.5)*.030), w2=abs(az-.10*s1/(s1+3.)-(.36-y)*(hash(s1)-.5)*1.5-(vnoise(vec2(y*60.,s1+9.))-.5)*.026);
+    float k=step(.01,uBolt)*uStorm; c+=vec3(.80,.88,1.25)*k*uBolt*step(y,.62)*(smoothstep(.0032,.0,w1)*9.+exp(-w1*46.)*.55)+vec3(.7,.8,1.2)*k*uBolt*step(y,.36)*step(.05,y)*smoothstep(.0020,.0,w2)*4.;
+  }
   vec2 cl=d.xz/(d.y+.12)*1.1+uTime*.004; float w=smoothstep(.52,.95,vnoise(cl*1.3)*.6+vnoise(cl*3.1)*.28+vnoise(cl*7.)*.12)*smoothstep(.03,.22,d.y);
-  c=mix(c,vec3(.028,.036,.055)+vec3(.085,.050,.034)*uAll*(1.-d.y)+vec3(.25,.3,.4)*pow(max(m,0.),12.)*.25,w*.55);
+  c=mix(c,vec3(.028,.036,.055)+vec3(.085,.050,.034)*uAll*(1.-d.y)+vec3(.25,.3,.4)*pow(max(m,0.),12.)*.25,w*.55*(1.-uStorm));
   o=vec4(c,1.);
 }`;
 
@@ -256,10 +280,11 @@ in vec3 vW; uniform sampler2D uMirror; uniform vec4 uView; uniform vec2 uFull; u
 void main(){
   vec3 V=vW-cameraPosition; float dist=length(V); V/=dist;
   vec2 p=vW.xz; float t=uTime;
-  float k=1./(1.+dist*.0022);
+  float k=1./(1.+dist*.0022); float rough=1.+uStorm*1.1;
   vec2 g=vec2(vnoise(p*.055+vec2(t*.22,t*.1))-.5,vnoise(p*.055+vec2(40.-t*.15,t*.2))-.5)*.9
         +vec2(vnoise(p*.21+vec2(-t*.5,t*.33))-.5,vnoise(p*.21+vec2(90.+t*.42,-t*.3))-.5)*.8*k
         +vec2(vnoise(p*.9+vec2(t*1.1,0.))-.5,vnoise(p*.9+vec2(0.,t))-.5)*.5*k*k;
+  g*=rough; g+=uStorm*k*k*.8*(vec2(vnoise(p*2.6+t*5.),vnoise(p*2.6+40.-t*4.))-.5);
   vec3 N=normalize(vec3(g.x*.11,1.,g.y*.11));
   vec2 uv=gl_FragCoord.xy/uFull;
   vec3 r=vec3(0.); float w=0.;
@@ -268,6 +293,38 @@ void main(){
   float fr=.035+.965*pow(1.-max(dot(-V,N),0.),5.); fr=mix(fr,1.,.10);
   vec3 deep=vec3(.0025,.007,.012);
   vec3 c=deep+mix(skyBase(reflect(V,N)),r,uMirrorOn)*fr*.95;
-  vec3 nn=normalize(vec3(g.x*.20,1.,g.y*.20)); vec3 h=normalize(uMoon-V); c+=vec3(.8,.9,1.)*pow(max(dot(nn,h),0.),2600.)*.55*step(.55,vnoise(p*vec2(1.3,1.3)+t*1.4))*k+flashLight(vW,N)*.02;
+  vec3 nn=normalize(vec3(g.x*.20,1.,g.y*.20)); vec3 h=normalize(uMoon-V); c+=vec3(.8,.9,1.)*pow(max(dot(nn,h),0.),2600.)*.55*step(.55,vnoise(p*vec2(1.3,1.3)+t*1.4))*k*(1.-uStorm)+flashLight(vW,N)*.02;
   o=vec4(fogged(c,dist,V),1.);
+}`;
+
+/** One road, seen from close by: tarmac, lines, a zebra crossing, the pavement and a pool of light under every lamp. */
+export const ROAD_V = /* glsl */ `
+in vec4 iA; in vec4 iB; out vec3 vW; out vec2 vR; flat out vec4 vI; flat out float vL;
+void main(){ vec2 d=iA.zw-iA.xy; float L=length(d); d/=L; vec2 n=vec2(-d.y,d.x); float t=position.x+.5, o=position.z*iB.x; vec2 p=iA.xy+d*t*L+n*o; vW=vec3(p.x,.05+iB.w*.09,p.y); vR=vec2(t*L,o); vI=iB; vL=L; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+export const ROAD_F = COMMON + /* glsl */ `
+in vec3 vW; in vec2 vR; flat in vec4 vI; flat in float vL; uniform sampler2D uMap; uniform float uHalf; layout(location=0) out vec4 o;
+void main(){
+  vec3 V=vW-cameraPosition; float dist=length(V); V/=dist; float a=1.-smoothstep(420.,760.,dist); if(a<.01) discard;
+  int d=int(vI.y+.5); float w=vI.x, walk=w>15.?3.:2.; float half_=w*.5, kerb=half_-walk, x=abs(vR.y), u=vR.x;
+  float on=isOn(d,texture(uMap,vW.xz/(uHalf*2.)+.5).b); float px=max(fwidth(vR.x),fwidth(vR.y));
+  float pave=smoothstep(kerb-.02-px,kerb+.02+px,x);
+  float grain=vnoise(vW.xz*7.)*.5+vnoise(vW.xz*23.)*.5, patch_=vnoise(vW.xz*.31);
+  vec3 tar=vec3(.034,.034,.037)*(.62+.45*grain+.5*patch_); tar*=1.-.35*exp(-sq((abs(x-kerb*.5)-.75)/.28));
+  vec2 tile=vR/vec2(.9,.6); vec2 e=abs(fract(tile)-.5); float show=1.-smoothstep(.2,.7,px/.6);
+  vec3 slab=mix(vec3(.105,.100,.092),vec3(.12,.105,.085),float(d==2))*(1.+(hash2(floor(tile))-.5)*.3*show)*(1.-.3*show*max(smoothstep(.46,.49,e.x),smoothstep(.45,.49,e.y)));
+  float line=0.; float mid=smoothstep(12.,14.,min(u,vL-u));
+  if(w>15.){ line=max(line,(1.-smoothstep(.09,.09+px,abs(vR.y-.18)))+(1.-smoothstep(.09,.09+px,abs(vR.y+.18)))); line=max(line*mid,mid*(1.-smoothstep(.07,.07+px,abs(x-kerb*.5)))*step(fract(u/9.),.38)); }
+  else line=mid*(1.-smoothstep(.06,.06+px,x))*step(fract(u/7.),.42);
+  float end=min(u,vL-u); line=max(line,step(6.,end)*step(end,9.6)*step(x,kerb-.35)*step(fract(vR.y/1.05),.52));
+  line=max(line,.8*step(10.6,end)*step(end,10.95)*step(x,kerb-.2)); line*=.55+.45*grain;
+  vec3 paint=(w>15.&&d==4&&x<.4)?vec3(.55,.38,.06):vec3(.42); vec3 c=mix(mix(tar,paint,min(line,1.)*.8),slab,pave);
+  float edge=exp(-sq((x-kerb)/.10)); c=mix(c,vec3(.17,.165,.155),edge*.7);
+  // lamps stand every 30 metres, left and right in turns, exactly like in layout.js
+  float i0=floor(u/30.), lamp=0.; vec3 r=reflect(V,normalize(vec3((grain-.5)*.05,1.,(patch_-.5)*.04)));
+  for(int k=-1;k<=1;k++){ float i=i0+float(k), at=15.+i*30.; if(i<0.||at>vL) continue; float s=mod(i,2.)>.5?1.:-1.; vec3 p=vec3(u-at,7.5,vR.y-s*(half_-.7)); float q=dot(p,p); lamp+=62./(q+6.)*7.5/sqrt(q);
+ }
+  vec3 L=vec3(.075,.10,.15)*(1.-uStorm*.5)+GLOW[d]*GLOW[d]*on*(lamp*1.15+.10)+flashLight(vW,vec3(0.,1.,0.));
+  c*=L*1.55; float wet=mix(.35*smoothstep(.45,.8,patch_),1.,uStorm)*(1.-pave*.7); float fr=.04+.96*pow(1.-max(-V.y,0.),5.);
+  c+=wet*fr*(skyBase(r)*.7+GLOW[d]*on*(.10+lamp*.55)); c*=1.-.4*exp(-sq((x-kerb+.12)/.16));
+  o=vec4(fogged(c,dist,V),a);
 }`;

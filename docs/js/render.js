@@ -38,8 +38,8 @@ export class Lens {
       if (inWater) { // the same camera, but the world is upside down below the water line
         const c2 = this.cam2, Y = city.WATER_Y; c2.projectionMatrix.copy(cam.projectionMatrix); c2.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
         const flip = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * Y, 0, 0, 1, 0, 0, 0, 0, 1); c2.matrixWorld.copy(flip).multiply(cam.matrixWorld); c2.matrixWorldInverse.copy(c2.matrixWorld).invert();
-        const m = this.mir, S = U.uSimple.value, L = U.uLinks.value; city.water.visible = false; city.materials[0].side = THREE.BackSide; U.uSimple.value = 1; m.viewport.set(x * m.width, y * m.height, w * m.width, h * m.height); m.scissor.copy(m.viewport); m.scissorTest = true;
-        r.setRenderTarget(m); r.clear(); r.render(city.scene, c2); city.water.visible = true; city.materials[0].side = THREE.FrontSide; U.uSimple.value = S; U.uLinks.value = L;
+        const m = this.mir, S = U.uSimple.value, L = U.uLinks.value; const wet = city.rain.visible; city.rain.visible = false; city.water.visible = false; for (const o of city.street) o.visible = false; city.materials[0].side = THREE.BackSide; U.uSimple.value = 1; m.viewport.set(x * m.width, y * m.height, w * m.width, h * m.height); m.scissor.copy(m.viewport); m.scissorTest = true;
+        r.setRenderTarget(m); r.clear(); r.render(city.scene, c2); city.water.visible = true; city.rain.visible = wet; for (const o of city.street) o.visible = true; city.materials[0].side = THREE.FrontSide; U.uSimple.value = S; U.uLinks.value = L;
       }
       U.uMirror.value = this.mir.texture; U.uFull.value.set(this.w, this.h); U.uView.value.set(x + 0.002, y + 0.002, x + w - 0.002, y + h - 0.002);
       const m = this.main; m.viewport.set(x * this.w, y * this.h, w * this.w, h * this.h); m.scissor.copy(m.viewport); m.scissorTest = true; r.setRenderTarget(m); r.clear(); r.render(city.scene, cam);

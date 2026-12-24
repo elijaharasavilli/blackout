@@ -14,11 +14,14 @@ import uvicorn
 from . import __version__
 from .engine import Engine, Model
 from .live import create_app, web_folder
+from .real import NoAnswer, RealAI, collect_all
 from .record import record, save
+
+ANSWERS = Path("answers")  # the answers of real models, one file for each. No keys inside.
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="blackout", description="Two cities run by the same AI app. One is protected.")
+    p = argparse.ArgumentParser(prog="blackout", description="A city run by AI, with and without protection.")
     p.add_argument("--version", action="version", version=f"blackout {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     play = sub.add_parser("play", help="open the city and run every call live on this computer")
@@ -32,6 +35,7 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         s.add_argument("--model", help="the model that runs the city")
         s.add_argument("--spare-upstream", help="the second AI API (default: the same one)")
         s.add_argument("--spare-model", help="the second model Pointsman may switch to")
+        s.add_argument("--per-minute", type=float, default=8, help="calls each minute to a real API (free Groq allows about 10)")
         s.add_argument("--patience", type=float, default=None, help="seconds Pointsman waits before it switches")
     a = p.parse_args(argv)
     if bool(a.upstream) != bool(a.model):
@@ -45,12 +49,21 @@ def _engine(a: argparse.Namespace) -> Engine:
     """Keys come from the environment, so they never land in the shell history: BLACKOUT_KEY, BLACKOUT_SPARE_KEY."""
     if not a.upstream:
         return Engine(patience=a.patience or 1.5)
-    key = os.environ.get("BLACKOUT_KEY", "")
+    key = os.environ.get("BLACKOUT_KEY", "").strip()
     if not key:
         sys.exit("Set BLACKOUT_KEY to your API key first.")
-    return Engine(Model(a.upstream.rstrip("/"), a.model, key),
-                  Model((a.spare_upstream or a.upstream).rstrip("/"), a.spare_model, os.environ.get("BLACKOUT_SPARE_KEY") or key),
-                  a.patience or 12)
+    if a.model == a.spare_model:
+        sys.exit("--model and --spare-model must be two different models.")
+    models = [RealAI(a.upstream, a.model, key, ANSWERS, a.per_minute),
+              RealAI(a.spare_upstream or a.upstream, a.spare_model, os.environ.get("BLACKOUT_SPARE_KEY", "").strip() or key,
+                     ANSWERS, a.per_minute)]
+    try:
+        collect_all(models)
+    except NoAnswer as e:
+        sys.exit(str(e))
+    # wait clearly longer than the slowest real answer, so only an attack can look like silence
+    patience = a.patience or max(1.5, round(max(m.slowest for m in models) * 1.5, 1))
+    return Engine(Model(models[0].url, a.model), Model(models[1].url, a.spare_model), patience)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -64,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             uvicorn.run(create_app(engine), host="127.0.0.1", port=a.port, log_level="warning")
             return 0
         print(f"Services that kept working ({engine.main.name}, second model {engine.spare.name}):")
-        data = record(engine, watch=max(3.0, engine.patience * 2) if a.upstream else 3.0)
+        data = record(engine, watch=max(3.0, engine.patience * 2))
         if a.command == "record":
             out = a.output or web_folder() / "data" / "runs.json"
             save(data, out)

@@ -3,6 +3,7 @@ r"""Both cities, running for real on this computer.
     open city     app ------------------> ChaosLLM ---> AI
     guarded city  app ---> Pointsman ---> ChaosLLM ---> AI
                                     \---> second AI (its own ChaosLLM, so it can be broken too)
+    ruled city    like the guarded city, and the app checks each plan with one rule of its own
 """
 
 from __future__ import annotations
@@ -23,12 +24,12 @@ from chaosllm import ChaosProxy
 from pointsman.app import Gateway, create_app
 from pointsman.config import parse
 
-from .agent import decide
+from .agent import decide, decide_with_rule
 from .attacks import ATTACKS
 from .practice import PracticeAI
 from .services import SERVICES, Args, problem
 
-CITIES = ("open", "guarded")
+CITIES = ("open", "guarded", "ruled")
 TEAM_KEY = "pm-blackout-this-computer-only"
 
 GATEWAY = """
@@ -46,16 +47,17 @@ settings: {{attempt_timeout: {patience}, total_timeout: {total}, max_attempts: 4
 class Outcome:
     """What one call did to the city."""
 
-    city: str
+    city: str  # open | guarded | ruled
     service: str
     round: int
     attack: str | None
-    effect: str  # ok | waiting | crashed | harm
+    effect: str  # ok | waiting | crashed | harm | stale (an old plan that is not enough any more)
     detail: str
     seconds: float
     decision: Args | None = None
     said: str = ""  # what came back from the AI that was attacked, as text
     attempts: list[dict[str, Any]] = field(default_factory=list)  # Pointsman's journey
+    checks: list[str] = field(default_factory=list)  # what the rule of the app decided
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -113,6 +115,7 @@ class Engine:
         self.patience = patience
         self.total = max(6.0, patience * 4)
         self.attacks: dict[str, str] = {}
+        self.good: dict[str, Args] = {}  # the last good plan of each service in the ruled city
         self._folder = tempfile.TemporaryDirectory(prefix="blackout-", ignore_cleanup_errors=True)
         self.first = _Listening(mode="passthrough", upstream=self.main.url)
         self.second = _Listening(mode="passthrough", upstream=self.spare.url)
@@ -123,7 +126,8 @@ class Engine:
         # Every service has its own account at both AI companies, so trouble in one does not close the others
         providers = "\n".join(f'  {n}-{s}: {{base_url: "{p.url}", api_key: "{m.key}"}}' for s in SERVICES
                               for n, p, m in (("main", self.first, self.main), ("spare", self.second, self.spare)))
-        routes = "\n".join(f'  {s}: ["main-{s}/{self.main.name}", "spare-{s}/{self.spare.name}"]' for s in SERVICES)
+        routes = "\n".join(f'  {s}: ["main-{s}/{self.main.name}", "spare-{s}/{self.spare.name}"]\n'
+                           f'  {s}-second: ["spare-{s}/{self.spare.name}"]' for s in SERVICES)
         port = _free_port()
         self.config = GATEWAY.format(providers=providers, routes=routes, team=TEAM_KEY, patience=self.patience,
                                      total=self.total, folder=Path(self._folder.name).as_posix())
@@ -162,6 +166,7 @@ class Engine:
     def forget(self) -> None:
         """A new day: no attacks, and Pointsman trusts every model again."""
         self.attacks.clear()
+        self.good.clear()
         self.first.faults, self.second.faults = [], []
         self.gateway.signals._all.clear()
 
@@ -175,9 +180,13 @@ class Engine:
         done: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.first.last.pop(s.tool, None)
 
+        note: list[str] = []
+        last = self.good.get(service)
+
         def run() -> None:
             try:
-                args = decide(s, facts, base, key, model)
+                args = (decide_with_rule(s, facts, base, key, model, last, note) if city == "ruled"
+                        else decide(s, facts, base, key, model))
                 done.put(("args", (args, problem(s, facts, args))))  # a wrong type or a missing number crashes the app here
             except Exception as e:  # noqa: BLE001 - the app crashed: that is the result
                 done.put(("error", f"{type(e).__name__}: {e}".split("\n")[0]))
@@ -186,7 +195,7 @@ class Engine:
         threading.Thread(target=run, daemon=True).start()
         out = Outcome(city, service, round_, self.attacks.get(service), "ok", "", 0.0)
         try:
-            kind, value = done.get(timeout=stop_watching or self.total + 4)
+            kind, value = done.get(timeout=stop_watching or self.total * 2 + 4)
         except queue.Empty:
             out.effect, out.detail = "waiting", "The app is still waiting for an answer. It has no time limit."
         else:
@@ -197,9 +206,20 @@ class Engine:
                 out.effect = "harm" if out.detail else "ok"
         out.seconds = round(time.monotonic() - began, 2)
         out.said = self.first.last.get(s.tool, "")
-        if city == "guarded":
+        if city != "open":
             out.attempts = self._journey(service)
+        if city == "ruled":
+            self._remember(out, note)
         return out
+
+    def _remember(self, out: Outcome, note: list[str]) -> None:
+        out.checks = note
+        if len(note) > 1:
+            out.attempts += self._journey(f"{out.service}-second")
+        if out.effect == "harm" and note and note[-1].startswith("Nobody"):
+            out.effect = "stale"
+        if out.effect == "ok" and out.decision:
+            self.good[out.service] = out.decision
 
     def _journey(self, service: str) -> list[dict[str, Any]]:
         """What Pointsman wrote down about the newest call of this service."""

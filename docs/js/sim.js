@@ -1,16 +1,17 @@
 // What an AI answer does to a city. No graphics here, so it can be tested with plain Node.
 //
+// Three cities get the same attacks: "open" trusts its AI, "guarded" has Pointsman, "ruled" has Pointsman and one rule.
 // Every service asks its AI again and again. The answers are real: they come from data/runs.json (recorded with the real
 // ChaosLLM and the real Pointsman) or, in live mode, from this computer right now. Only what follows from an answer,
 // how fast a pump station runs dry or when a hospital generator stops, is this little model.
 
 export const SERVICES = ["power", "water", "hospital", "trains", "bank"];
-export const CITIES = ["open", "guarded"];
+export const CITIES = ["open", "guarded", "ruled"];
 export const EVERY = 2.2; // seconds between two questions of one service
 const DARK = 0.08; // below this the city counts as blacked out
 
 /** How long a service lives on its last good answer, and how fast it falls after that (both in seconds). */
-const FALL = { waiting: [4, 15], crashed: [2.2, 12], harm: [0, 8] };
+const FALL = { waiting: [4, 15], crashed: [2.2, 12], harm: [0, 8], stale: [0, 17] }; // stale: an old plan, a little too small
 /** What breaks because something else broke: [who needs it, whom, after how long without it, how fast it falls]. */
 const NEEDS = [
   ["trains", "power", 0, 3], ["bank", "power", 1.5, 5], ["water", "power", 6, 8], ["hospital", "power", 13, 7], // generators last a while
@@ -21,7 +22,7 @@ const NEEDS = [
 /** Picks the right recorded call: how many calls has this attack lasted, or how many since it ended? */
 export function recorded(data) {
   return (city, service, attack, n, ended, round) => {
-    if (attack) { const d = data.runs[attack][city][service].during; return d[n < d.length ? n : 1 + ((n - 1) % (d.length - 1))]; }
+    if (attack) { const d = data.runs[attack][city][service].during; return d[Math.min(n, d.length - 1)]; } // after a few calls nothing changes any more
     if (ended && n < 2) return data.runs[ended][city][service].after[n];
     const calm = data.runs.calm[city][service].during; return calm[round % calm.length];
   };
@@ -35,7 +36,7 @@ const freshCity = () => ({ s: Object.fromEntries(SERVICES.map((n, i) => [n, fres
 
 export class Sim {
   /** ask(city, service, attack, n, ended, round) gives the outcome of one call. live(city, service, round) a promise of it. */
-  constructor({ ask, live = null, cities = CITIES }) { this.ask = ask; this.live = live; this.names = cities; this.reset(); }
+  constructor({ ask, live = null, cities = CITIES, memory = true }) { this.ask = ask; this.live = live; this.names = cities; this.memory = memory; this.reset(); }
 
   reset() {
     this.t = 0; this.attacks = {}; this.ended = {}; this.first = null; this.log = []; this.past = []; this.id = 0; this.era = (this.era ?? 0) + 1;
@@ -54,7 +55,7 @@ export class Sim {
   step(dt) {
     this.t += dt;
     for (const c of this.names) { SERVICES.forEach((n) => this._calls(c, n)); this._city(c, dt); }
-    if (this.t - this.past.at(-1).t >= 0.25) this.save();
+    if (this.memory && this.t - this.past.at(-1).t >= 0.25) this.save();
   }
 
   // ------------------------------------------------------------------ the calls

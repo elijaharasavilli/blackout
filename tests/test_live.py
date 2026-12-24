@@ -43,7 +43,9 @@ def test_recording_has_the_same_shape_as_the_saved_one(engine):
     saved = json.loads((web_folder() / "data" / "runs.json").read_text(encoding="utf-8"))
     for name, run in fresh["runs"].items():
         for city in run:
-            assert held(run[city]) == held(saved["runs"][name][city]), (name, city)
+            assert set(run[city]) == set(saved["runs"][name][city])
+            if saved["practice"]:  # a real model may be wrong sometimes, the practice AI never is
+                assert held(run[city]) == held(saved["runs"][name][city]), (name, city)
 
 
 def test_command_line_explains_missing_parts(capsys):

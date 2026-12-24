@@ -34,7 +34,8 @@
 <section id="title">
   <h1><span class="hidden">Blackout. </span>AI runs this city.<br>What if it fails?</h1>
   <p>Five services ask an AI what to do, all evening long. Break one answer and see how far the dark spreads.</p>
-  <div class="row"><button class="big" data-go="story">Show me</button><button class="plain" data-go="play">Attack it myself</button></div>
+  <div class="row"><button class="big" data-go="story">Show me</button><button class="plain" data-go="play">Attack it myself</button><button class="plain" data-go="visit">Look closer</button><button class="plain" data-go="ride">Take the helicopter</button></div>
+  <label class="ears"><input type="checkbox" id="ears" checked><i></i>With sound (best with headphones)</label>
 </section>
 
 <section id="story" aria-live="polite"><p id="line"></p><pre id="proofline"></pre><button class="plain" data-go="play">Skip to the game</button></section>
@@ -42,6 +43,15 @@
 <div class="gauge" id="g0"><b>100%</b><span>Open city</span></div>
 <div class="gauge" id="g1"><b>100%</b><span>Guarded city</span></div>
 <i id="seam"></i>
+
+<section id="ride">
+  <div class="row"><button class="big" id="cut">Cut the power</button><button class="plain" id="rainy" aria-pressed="false">Storm</button><button class="plain" data-go="play">Land and play</button></div>
+</section>
+
+<section id="visit">
+  <div id="spot" aria-live="polite"><h2></h2><p></p></div>
+  <div class="row"><button class="plain" id="prev">Back</button><button class="big" id="next">Next place</button><div class="views" id="towns" role="group" aria-label="City"></div><button class="plain" id="cut2">Cut the power</button><button class="plain" id="rainy2" aria-pressed="false">Storm</button><button class="plain" data-go="play">Play</button></div>
+</section>
 
 <section id="play">
   <div id="hint" role="status"></div>
@@ -54,9 +64,10 @@
     <div id="track"><canvas id="graph" height="34"></canvas><input id="scrub" type="range" min="0" max="1" step="0.001" value="1" aria-label="Rewind the evening"></div>
     <button id="onward" hidden>Go on from here</button>
     <button id="calm">Stop all attacks</button>
+    <button id="rule" aria-pressed="false" title="The guarded app checks each plan before it obeys">Safety rule off</button>
     <div class="views" role="group" aria-label="Which city to see"><button data-view="open">Open</button><button data-view="both">Both</button><button data-view="guarded">Guarded</button></div>
     <button id="more" aria-haspopup="true" aria-expanded="false">More</button>
-    <div id="menu" hidden><button id="hard" aria-pressed="false">Hard mode: the power grid is off limits</button><label class="file">Turn a ChaosLLM report into a city<input id="report" type="file" accept=".json,application/json"></label><button id="again">Start a new evening</button></div>
+    <div id="menu" hidden><button id="watch">Watch the machine play</button><button id="storm" aria-pressed="false">Storm</button><button id="party">Fireworks</button><button data-go="visit">Look closer</button><button data-go="ride">Take the helicopter</button><button id="hard" aria-pressed="false">Hard mode: the power grid is off limits</button><label class="file">Turn a ChaosLLM report into a city<input id="report" type="file" accept=".json,application/json"></label><button id="again">Start a new evening</button></div>
   </div>
 </section>
 

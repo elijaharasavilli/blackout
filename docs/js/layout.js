@@ -33,6 +33,12 @@ export function rail(t) {
   return [Math.cos(a) * 742, 15, Math.sin(a) * 532];
 }
 
+/** Is there a building at this point, or nearer than `room` metres? Quick: it looks only at the boxes around it. */
+export function finder(boxes) {
+  const S = 60, grid = new Map(); for (const b of boxes) { const r = Math.hypot(b.w, b.d) / 2 + 8; for (let i = Math.floor((b.x - r) / S); i <= Math.floor((b.x + r) / S); i++) for (let j = Math.floor((b.z - r) / S); j <= Math.floor((b.z + r) / S); j++) { const k = i * 4096 + j; (grid.get(k) ?? grid.set(k, []).get(k)).push(b); } }
+  return (x, y, z, room = 0) => (grid.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) ?? []).some((b) => { if (y > b.y + b.h + room || y < b.y - room) return false; const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z, k = 1 + (b.taper - 1) * Math.min(1, Math.max(0, (y - b.y) / b.h)); return Math.max(Math.abs(dx * c - dz * s) - (b.w * k) / 2, Math.abs(dx * s + dz * c) - (b.d * k) / 2) < room; });
+}
+
 export const HUBS = { // where each service lives, and how high its AI link starts
   power: [960, 0, -285, 95], water: [610, 0, 640, 30], hospital: [-905, 0, -560, 48], trains: [-520, 0, 640, 40], bank: [-30, 0, -640, 372],
 };
@@ -42,7 +48,7 @@ export const EIFFEL = [-590, -430], RED_TOWER = [640, -455], CLOCK = [-330, 452]
 const KEEP_CLEAR = [[EIFFEL, 88], [RED_TOWER, 58], [CLOCK, 62], [WHEEL, 60], [NEEDLE, 62], [PLANT, 150], [STAR, 46], [HOSPITAL, 74], [STATION, 92], [BANK, 40], [LAKE, 92], [[60, -520], 34], [[170, -760], 36], [[-210, -560], 30], [[250, 505], 48], [[-760, 760], 40]];
 
 export function layout() {
-  const boxes = [], roads = [], lamps = [], signs = [], beacons = [];
+  const boxes = [], roads = [], lamps = [], signs = [], beacons = [], squares = [];
   const clear = (x, z, r) => KEEP_CLEAR.every(([p, q]) => Math.hypot(x - p[0], z - p[1]) > q + r);
   const railGap = (x, z, r) => Math.abs(Math.hypot(x / 742, z / 532) - 1) * 560 > r + 9;
   /** One box of a building. rot turns it, taper shrinks its top, thr is the moment its block loses power. */
@@ -169,7 +175,7 @@ export function layout() {
   for (let u = -921; u <= 1080; u += 78) for (let v = -730; v < 820; v += 60) {
     const [cx, cz] = L(u, v), city = Math.exp(-(((cx + 690) / 210) ** 2) - (((cz - 830) / 200) ** 2));
     const e = L(u + 4, v), rot = -Math.atan2(e[1] - cz, e[0] - cx);
-    if (R() < 0.06) continue; // a green square
+    if (R() < 0.06) { squares.push([cx, cz]); continue; } // a green square
     if (city > 0.35 && R() < 0.75) {
       if (district(cx, cz) === LONDON && shore(cx, cz) > 50 && clear(cx, cz, 30) && railGap(cx, cz, 30)) tower(cx, cz, 44, 36, 60 + R() * 130 * city, rot, LONDON, R() < 0.8 ? STYLE.glass : STYLE.stone);
       continue;
@@ -233,7 +239,7 @@ export function layout() {
   }
   { // London: the clock tower and the long palace beside it, the glass splinter
     const [x, z] = CLOCK, b = lm(LONDON, x, z, { style: STYLE.gothic });
-    box(x, 0, z, 13, 62, 13, b); box(x, 62, z, 14.6, 15, 14.6, { ...b, style: STYLE.plain, seed: 0.9 }); box(x, 77, z, 13, 6, 13, { ...b, taper: 0.8 }); box(x, 83, z, 10.4, 17, 10.4, { ...b, style: STYLE.zinc, taper: 0.06 });
+    box(x, 0, z, 11.6, 62, 11.6, b); for (const a of [-1, 1]) for (const c of [-1, 1]) { box(x + a * 6, 0, z + c * 6, 2.4, 63, 2.4, { ...b, seed: 0.5 }); box(x + a * 7.4, 77, z + c * 7.4, 1.8, 8, 1.8, { ...b, taper: 0.05 }); } for (const h of [20, 41, 60.5]) box(x, h, z, 14.8, 1.1, 14.8, { ...b, seed: 0.8 }); box(x, 62, z, 14.6, 15, 14.6, { ...b, style: STYLE.plain, seed: 0.9 }); box(x, 77, z, 13, 6, 13, { ...b, taper: 0.8 }); box(x, 83, z, 10.4, 17, 10.4, { ...b, style: STYLE.zinc, taper: 0.06 });
     box(x - 42, 0, z + 13, 66, 22, 24, b); box(x - 78, 0, z + 13, 17, 58, 17, b); box(x - 78, 58, z + 13, 15, 8, 15, { ...b, style: STYLE.zinc, taper: 0.4 });
     for (let i = 0; i < 9; i++) box(x - 12 - i * 7.4, 22, z + 2, 1.6, 9, 1.6, { ...b, taper: 0.1 });
     box(-760, 0, 760, 46, 292, 46, lm(LONDON, 0, 0, { style: STYLE.glass, taper: 0.07, thr: 0.1, rot: 0.3 })); beacons.push([-760, 296, 760]);
@@ -241,18 +247,43 @@ export function layout() {
   { // Paris: the hospital, two white wings with a helipad, and the arch in the star
     const [x, z] = HOSPITAL, b = lm(PARIS, x, z, { style: STYLE.clinic, rot: 0.3 });
     box(x, 0, z, 84, 30, 24, b); box(x + 24, 0, z + 34, 26, 46, 40, b); box(x - 30, 0, z + 30, 22, 22, 36, b); box(x + 24, 46, z + 34, 22, 2, 22, { ...b, style: STYLE.plain });
-    const s = lm(PARIS, 0, 0, { style: STYLE.gothic, rot: 0.13, thr: 0.07 }), c = Math.cos(0.13), q = Math.sin(0.13);
-    for (const o of [-14, 14]) box(sx + o * c, 0, sz - o * q, 15, 36, 22, s);
-    box(sx, 29, sz, 44, 20, 22, s);
   }
   // The bay side of every road gets lamps
   for (const r of roads) {
     const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), n = Math.floor(len / 30), ux = (r.b[0] - r.a[0]) / len, uz = (r.b[1] - r.a[1]) / len;
-    for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, t = 15 + i * 30, x = r.a[0] + ux * t - uz * s * (r.w / 2 + 1), z = r.a[1] + uz * t + ux * s * (r.w / 2 + 1); lamps.push([x, 7.5, z, r.d, thr(r.d, x, z)]); }
+    for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, t = 15 + i * 30, x = r.a[0] + ux * t - uz * s * (r.w / 2 - 0.7), z = r.a[1] + uz * t + ux * s * (r.w / 2 - 0.7); lamps.push([x, 7.5, z, r.d, thr(r.d, x, z)]); }
   }
   for (let i = 0; i < 230; i++) { // the promenade around the bay
     const a = (i / 230) * 6.2832, x = Math.cos(a) * (BAY.a + 12), z = Math.sin(a) * (BAY.b + 12);
     if (Math.abs(z - channel(x)) > 92 || Math.abs(x) < 420) { const d = district(x, z); lamps.push([x, 5, z, d, thr(d, x, z)]); }
   }
-  return { boxes, roads, lamps, signs, beacons, thr };
+  // ---------------------------------------------------------------- trees and people, only seen from close by. They have their own dice, so the city stays the same
+  const G = rng(77), solid = finder(boxes), trees = [], walks = [];
+  const tree = (x, z, s, kind) => { const d = district(x, z); if (shore(x, z) > 9 && !solid(x, 3, z, 2.6) && railGap(x, z, 5) && !trees.some((t) => Math.abs(t[0] - x) + Math.abs(t[1] - z) < 5)) trees.push([x, z, s * (0.85 + G() * 0.35), d, thr(d, x, z), kind]); };
+  for (const r of roads) {
+    const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), ux = (r.b[0] - r.a[0]) / len, uz = (r.b[1] - r.a[1]) / len, side = (t, o) => [r.a[0] + ux * t - uz * o, r.a[1] + uz * t + ux * o];
+    if ((r.d === PARIS && r.w > 20) || (r.d === DUBAI && r.w > 30)) for (let t = 8; t < len - 6; t += 13) for (const s of [-1, 1]) tree(...side(t, s * (r.w / 2 + (r.d === PARIS ? 3.2 : -4))), r.d === PARIS ? 8.5 : 9, r.d === PARIS ? 0 : 1);
+    const crowd = [2.2, 0.8, 1.6, 1.1, 1.8][r.d];
+    for (let i = 0; i < (len / 60) * crowd; i++) { const s = G() < 0.5 ? 1 : -1, o = s * (r.w / 2 - 0.8 - G() * 1.4), f = G() < 0.5, a = side(0, o), b = side(len, o); walks.push([...(f ? a : b), ...(f ? b : a), G(), (0.9 + G() * 0.6) / len, G()]); }
+  }
+  for (let i = 0; i < 250; i++) { const a = (i / 250) * 6.2832; if (i % 5) tree(Math.cos(a) * (BAY.a + 27), Math.sin(a) * (BAY.b + 27), 6.5, district(Math.cos(a) * 660, Math.sin(a) * 450) === DUBAI ? 1 : 0); }
+  for (const [x, z] of squares) for (let i = 0; i < 9; i++) tree(x + (G() - 0.5) * 44, z + (G() - 0.5) * 30, 7.5, 0);
+  for (let i = 0; i < 70; i++) { const a = G() * 6.2832, q = 78 + G() * 34; tree(EIFFEL[0] + Math.cos(a) * q, EIFFEL[1] + Math.sin(a) * q, 7, 0); }
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.2832; tree(LAKE[0] + Math.cos(a) * 97, LAKE[1] + Math.sin(a) * 97, 9, 1); }
+  for (let i = 0; i < 260; i++) { const a = G() * 6.2832, b = a + (G() < 0.5 ? 0.09 : -0.09), q = 15 + G() * 6, p = (t) => [Math.cos(t) * (BAY.a + q), Math.sin(t) * (BAY.b + q)]; if (Math.abs(p(a)[1] - channel(p(a)[0])) > 100) walks.push([...p(a), ...p(b), G(), 0.018, G()]); }
+  for (let i = 0; i < 130; i++) { const c = [EIFFEL, LAKE, STAR, RED_TOWER][i % 4], q = [44, 94, 52, 52][i % 4] + G() * 8, a = G() * 6.2832, b = a + 0.35, p = (t) => [c[0] + Math.cos(t) * q, c[1] + Math.sin(t) * q]; walks.push([...p(a), ...p(b), G(), 0.05, G()]); }
+  { // Tokyo's neon street: signs over both pavements, and people under them
+    const inside = finder(boxes), u = [-0.2, 0.98], v = [0.98, 0.2]; let n = 0;
+    for (const s of [-1, 1]) for (let t = 8; t < 230; t += 6.5 + G() * 4) {
+      const p = (o) => [877 + u[0] * t + v[0] * o * s, -698 + u[1] * t + v[1] * o * s]; let o = 5; while (o < 18 && !inside(p(o)[0], 14, p(o)[1])) o += 0.25; if (o < 6 || o >= 18) continue;
+      const small = G() < 0.45, h = small ? 5.5 + G() * 3 : 9 + G() * 8, w = small ? h * 0.3 : h * 0.26, y = small ? 5.2 + G() * 4 : 8 + G() * 9, c = p(o - w / 2 - 0.35); if (!inside(p(o + 1)[0], y + h, p(o + 1)[1])) continue;
+      signs.push({ x: c[0], y, z: c[1], w, h, rot: -Math.atan2(v[1], v[0]), cell: (n++ * 5 + 3) % 16, dist: TOKYO, thr: thr(TOKYO, ...c) });
+    }
+    for (let i = 0; i < 70; i++) { const s = G() < 0.5 ? 1 : -1, o = s * (4.3 + G() * 1.3), f = G() < 0.5, p = (t) => [877 + u[0] * t + v[0] * o, -698 + u[1] * t + v[1] * o]; walks.push([...p(f ? -20 : 90), ...p(f ? 90 : -20), G(), 0.011 + G() * 0.005, G()]); }
+  }
+  const house = finder(boxes), free = ([x, z, a, b, r, speed, q]) => { // nobody walks through a wall: keep the longest free part of the way
+    let from = 0, best = [0, 0]; for (let i = 0; i <= 24; i++) { const t = i / 24; if (house(x + (a - x) * t, 1, z + (b - z) * t, 0.4)) from = i + 1; else if (i - from > best[1] - best[0]) best = [from, i]; }
+    const [u, v] = [best[0] / 24, best[1] / 24]; return (v - u) * Math.hypot(a - x, b - z) < 10 ? [] : [[x + (a - x) * u, z + (b - z) * u, x + (a - x) * v, z + (b - z) * v, r, speed / (v - u), q]];
+  };
+  return { boxes, roads, lamps, signs, beacons, trees: trees.filter((t) => !house(t[0], 3, t[1], 0)), walks: walks.flatMap(free), thr };
 }

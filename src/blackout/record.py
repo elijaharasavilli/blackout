@@ -23,6 +23,9 @@ WATCH = 3.0  # seconds until a call without an answer counts as waiting
 def _series(e: Engine, city: str, attack: str | None, watch: float) -> dict[str, Any]:
     """All five services at the same time, under the same attack."""
     e.forget()
+    if attack and city == "ruled":  # the evening has begun before the attack, so there is a last good plan
+        for s in SERVICES:
+            e.call(city, s, 0)
 
     def one(service: str) -> list[dict[str, Any]]:
         return [e.call(city, service, i, watch if city == "open" else None).to_dict() for i in range(DURING)]
@@ -62,7 +65,8 @@ def held(series: dict[str, Any]) -> int:
 
 def line(attack: str | None, run: dict[str, Any]) -> str:
     title = ATTACKS[attack].title if attack else "No attack"
-    return f"  {title:18} open city {held(run['open'])}/5      guarded city {held(run['guarded'])}/5"
+    return f"  {title:18}" + "".join(f"{name} {held(run[city])}/5      " for city, name in
+                                     (("open", "open city"), ("guarded", "with Pointsman"), ("ruled", "and with a rule"))).rstrip()
 
 
 def save(data: dict[str, Any], path: Path) -> None:
