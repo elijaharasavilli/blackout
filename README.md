@@ -2,6 +2,8 @@
 
 **Play it: https://elijaharasavilli.github.io/blackout/**
 
+https://github.com/user-attachments/assets/2f87fa15-3fbe-4102-b4f8-6718845731b5
+
 [![The city at night, with the word BLACKOUT written in the windows of its towers](docs/img/hero.webp)](https://elijaharasavilli.github.io/blackout/)
 
 Two cities. Both are run by the same AI app: five services ask an AI model what to do and then do it. You attack both with the same real AI failure. One city goes dark. The other stays lit, because its calls go through [Pointsman](https://github.com/elijaharasavilli/pointsman), a gateway that checks each answer.
