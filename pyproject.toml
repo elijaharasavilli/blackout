@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "blackout-city"
+version = "1.0.0"
+description = "Two 3D cities run by the same AI app. Attack them with real AI failures and see which one stays lit."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Elijah Arasavilli" }]
+keywords = ["llm", "ai-agents", "chaos-engineering", "reliability", "threejs", "openai"]
+dependencies = [
+  "chaosllm>=0.4",
+  "pointsman @ git+https://github.com/elijaharasavilli/pointsman@8adbf4c",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+blackout = "blackout.cli:main"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blackout"]
+
+[tool.hatch.build.targets.wheel.force-include]
+docs = "blackout/web"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 150
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C901"]

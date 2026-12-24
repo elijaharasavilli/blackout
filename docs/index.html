@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blackout: what happens when the AI fails</title>
+<meta name="description" content="A 3D city run by AI. Attack it with real AI failures, watch the lights go out, and see why the same city next to it stays lit.">
+<meta name="theme-color" content="#07090d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blackout: what happens when the AI fails">
+<meta property="og:description" content="Two cities, the same AI app. Attack both. One goes dark, the other stays lit.">
+<meta property="og:image" content="https://elijaharasavilli.github.io/blackout/img/preview.jpg">
+<meta property="og:url" content="https://elijaharasavilli.github.io/blackout/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="js/vendor/three.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="A night city with New York, Paris, London, Tokyo and Dubai around one bay"></canvas>
+<div id="labels"></div>
+
+<header>
+  <button class="mark" data-go="title">Blackout</button>
+  <nav>
+    <span id="live" hidden>Live on this computer</span>
+    <button id="sound" aria-pressed="false">Sound off</button>
+    <a href="how.html">How it works</a>
+    <a href="https://github.com/elijaharasavilli/blackout">Code</a>
+  </nav>
+</header>
+
+<section id="title">
+  <h1><span class="hidden">Blackout. </span>AI runs this city.<br>What if it fails?</h1>
+  <p>Five services ask an AI what to do, all evening long. Break one answer and see how far the dark spreads.</p>
+  <div class="row"><button class="big" data-go="story">Show me</button><button class="plain" data-go="play">Attack it myself</button></div>
+</section>
+
+<section id="story" aria-live="polite"><p id="line"></p><pre id="proofline"></pre><button class="plain" data-go="play">Skip to the game</button></section>
+
+<div class="gauge" id="g0"><b>100%</b><span>Open city</span></div>
+<div class="gauge" id="g1"><b>100%</b><span>Guarded city</span></div>
+<i id="seam"></i>
+
+<section id="play">
+  <div id="hint" role="status"></div>
+  <div class="box">
+    <fieldset id="attacks"><legend>Choose an attack</legend></fieldset>
+    <fieldset id="fuses"><legend>Choose what to hit</legend></fieldset>
+  </div>
+  <div class="time">
+    <button id="pause" aria-label="Pause">Pause</button>
+    <div id="track"><canvas id="graph" height="34"></canvas><input id="scrub" type="range" min="0" max="1" step="0.001" value="1" aria-label="Rewind the evening"></div>
+    <button id="onward" hidden>Go on from here</button>
+    <button id="calm">Stop all attacks</button>
+    <div class="views" role="group" aria-label="Which city to see"><button data-view="open">Open</button><button data-view="both">Both</button><button data-view="guarded">Guarded</button></div>
+    <button id="more" aria-haspopup="true" aria-expanded="false">More</button>
+    <div id="menu" hidden><button id="hard" aria-pressed="false">Hard mode: the power grid is off limits</button><label class="file">Turn a ChaosLLM report into a city<input id="report" type="file" accept=".json,application/json"></label><button id="again">Start a new evening</button></div>
+  </div>
+</section>
+
+<aside id="proof" aria-label="What really happened" hidden></aside>
+
+<dialog id="score">
+  <canvas id="card" width="1200" height="630"></canvas>
+  <div class="row"><button class="big" id="share">Save the picture</button><button class="plain" id="copy">Copy a challenge link</button><button class="plain" id="close">Keep watching</button></div>
+</dialog>
+
+<noscript><p class="sorry">This city needs JavaScript. You can still read <a href="how.html">how it works</a>.</p></noscript>
+<p class="sorry" id="sorry" hidden>Your browser can't draw this city (it needs WebGL 2). You can still read <a href="how.html">how it works</a>.</p>
+<div id="veil"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

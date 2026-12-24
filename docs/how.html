@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackout: how it works</title>
+<meta name="description" content="What is real in Blackout, what is a model, and what a gateway can't stop.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: Archivo; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --ink: #07090d; --paper: #f3ece0; --dim: #b3ab9d; --lamp: #ffb75e; --alarm: #ff6a52; --guard: #54f0ac; }
+* { box-sizing: border-box; margin: 0; } body { background: var(--ink); color: var(--paper); font: 400 18px/1.6 Archivo, system-ui, sans-serif; }
+a { color: inherit; text-underline-offset: 4px; } a:hover { color: var(--lamp); } :focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+header { height: min(62vh, 560px); background: linear-gradient(rgba(7, 9, 13, .1) 40%, var(--ink)), url(img/two.webp) center 40% / cover; padding: 20px 32px; display: flex; flex-direction: column; justify-content: space-between; }
+header a { font-weight: 800; font-stretch: 118%; font-size: 17px; text-decoration: none; } h1 { font-weight: 640; font-stretch: 112%; font-size: clamp(36px, 5.6vw, 84px); line-height: 1; letter-spacing: -.028em; max-width: 13em; text-shadow: 0 2px 30px #000; }
+main { padding: 40px 32px 90px; max-width: 1180px; } section { display: grid; grid-template-columns: 300px minmax(0, 700px); gap: 14px 60px; padding: 44px 0 0; } h2 { font-size: 25px; font-weight: 640; line-height: 1.15; letter-spacing: -.012em; } section > div > * + * { margin-top: 16px; }
+pre { font: 400 14.5px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; background: #12151b; padding: 16px 18px; border-radius: 5px; overflow-x: auto; } pre b { color: var(--lamp); font-weight: 400; } pre i { color: var(--guard); font-style: normal; }
+code { font: 400 .87em ui-monospace, Consolas, monospace; } table { border-collapse: collapse; width: 100%; font-size: 17px; } th { text-align: left; font-weight: 400; color: var(--dim); } td, th { padding: 9px 14px 9px 0; border-bottom: 1px solid #23272f; vertical-align: top; } td:nth-child(n+2), th:nth-child(n+2) { width: 21%; white-space: nowrap; } .no { color: var(--alarm); } .yes { color: var(--guard); }
+@media (max-width: 860px) { header { padding: 16px 18px; height: 380px; } main { padding: 20px 18px 60px; } section { grid-template-columns: minmax(0, 1fr); } body { font-size: 17px; } table { font-size: 15px; } }
+</style>
+</head>
+<body>
+<header><a href="./">Blackout</a><h1>The city is a picture. The failures are real.</h1></header>
+<main>
+<section><h2>One small app runs both cities</h2><div>
+<p>Each service asks an AI model what to do, reads the answer and does it. This is the whole decision, and it is written the way many first versions are:</p>
+<pre>reply = httpx.post(f"{base_url}/chat/completions", <b>timeout=None</b>, json=...)
+reply.raise_for_status()
+call = reply.json()["choices"][0]["message"]["tool_calls"][0]["function"]
+return tools[call["name"]](**json.loads(call["arguments"]))</pre>
+<p>There is only one copy of it. The two cities differ in one value, the address they ask:</p>
+<pre>open city      app ------------------> ChaosLLM ---> AI
+guarded city   app ---> <i>Pointsman</i> ---> ChaosLLM ---> AI
+                            \--------------------> second AI</pre>
+<p><a href="https://github.com/elijaharasavilli/chaosllm">ChaosLLM</a> breaks the answers on purpose. <a href="https://github.com/elijaharasavilli/pointsman">Pointsman</a> checks every answer and asks another model when one is no good. I wrote both.</p>
+</div></section>
+<section><h2>What happened in the recorded run</h2><div>
+<table id="t"><tr><th>Attack on all five services</th><th>Open city</th><th>Guarded city</th></tr></table>
+<p id="when"></p>
+</div></section>
+<section><h2>Two attacks win against the guard</h2><div>
+<p><b>The confident lie.</b> The plant needs 910 megawatts and the AI says 240. That is a normal number, it fits the schema, so the gateway lets it through. A gateway checks the shape of an answer, it can't know the truth. This has to be a rule in the app itself, for example: never make less power than the city needs.</p>
+<p><b>The total outage.</b> When every model is down, there is nobody left to ask. Pointsman then answers quickly with a clear error, and the app needs its own plan for that moment.</p>
+</div></section>
+<section><h2>What is real, and what is a model</h2><div>
+<p><b>Real:</b> every AI call. The website has no server, so it plays calls that were recorded with the real ChaosLLM and the real Pointsman. Click a service in the game to read the question, the broken answer and the real error.</p>
+<p><b>Practice AI:</b> the recording on this site uses a small stand-in for the AI that always gives a good answer. So anything that goes wrong was done by the attack. You can record it again with a model of your own.</p>
+<p><b>A simple model:</b> what follows from an answer. How long a hospital lives on its generators, how fast a grid falls. These times are chosen for the game. They are not how a real grid behaves.</p>
+<p><b>Drawn by code:</b> the city. There are about 27,000 building parts, each window has a room behind it, and there are no 3D model files. The places are inspired by the real cities, they are not maps of them.</p>
+</div></section>
+<section><h2>Run it with your own AI</h2><div>
+<pre>git clone https://github.com/elijaharasavilli/blackout
+cd blackout
+pip install -e .
+blackout play</pre>
+<p>Now every call runs on your computer while you play. No key is needed. To let a real model run the city:</p>
+<pre>$env:BLACKOUT_KEY = "your key"      <i># PowerShell. On Mac and Linux: export BLACKOUT_KEY="your key"</i>
+blackout play --upstream https://api.groq.com/openai/v1 `
+  --model FIRST_MODEL --spare-model SECOND_MODEL</pre>
+<p>You can also turn the result of your own app into a city: make a report with ChaosLLM, then choose it under "More" in the game.</p>
+</div></section>
+<section><h2>Try it</h2><div><p><a href="./#play">Attack the city</a>, or read the <a href="https://github.com/elijaharasavilli/blackout">code</a>. Made by <a href="https://elijaharasavilli.github.io/">Elijah Arasavilli</a>.</p></div></section>
+</main>
+<script type="module">
+const d = await (await fetch("data/runs.json")).json(), held = (r) => Object.values(r).filter((s) => s.during.every((c) => c.effect === "ok")).length, t = document.querySelector("#t");
+for (const [k, a] of Object.entries(d.attacks)) { const r = t.insertRow(), o = held(d.runs[k].open), g = held(d.runs[k].guarded); r.insertCell().textContent = a.title; for (const n of [o, g]) { const c = r.insertCell(); c.textContent = `${n} of 5 work`; c.className = n === 5 ? "yes" : "no"; } }
+document.querySelector("#when").textContent = `Recorded on ${d.made} with ChaosLLM ${d.versions.chaosllm} and Pointsman ${d.versions.pointsman}. The models were ${d.models.join(" and ")}. The guarded city had a healthy second model in every attack except the total outage.`;
+</script>
+</body>
+</html>
