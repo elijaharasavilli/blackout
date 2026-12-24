@@ -47,5 +47,6 @@ test("no building stands in the water, and every district is there", () => {
   assert.equal(boxes.filter((b) => shore(b.x, b.z) < 0).length, 0);
   assert.ok(boxes.every((b) => [b.x, b.y, b.z, b.w, b.h, b.d, b.rot, b.thr].every(Number.isFinite) && b.w > 0 && b.h > 0));
   DISTRICTS.forEach((_, d) => assert.ok(boxes.filter((b) => b.dist === d).length > 800, DISTRICTS[d]));
+  assert.ok(roads.every((r) => [r.a, r.b].every(([x, z]) => Math.hypot(x - 610, z - 640) > 92)), "no road ends in the fountain");
   assert.ok(roads.length > 1000 && lamps.length > 5000);
 });

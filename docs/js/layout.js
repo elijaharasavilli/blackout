@@ -59,7 +59,7 @@ export function layout() {
     let from = null;
     for (let i = 0; i <= n; i++) {
       const t = i / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
-      const dry = shore(x, z) > 14 + w / 2 && (o.any || district(x, z) === d);
+      const dry = shore(x, z) > 14 + w / 2 && Math.hypot(x - LAKE[0], z - LAKE[1]) > 105 + w / 2 && (o.any || district(x, z) === d);
       if (dry && from === null) from = [x, z];
       if ((!dry || i === n) && from !== null) {
         if (Math.hypot(x - from[0], z - from[1]) > 40) roads.push({ a: from, b: [x, z], w, d });
