@@ -74,6 +74,7 @@ async function start() {
   function fillProof() {
     if (!shown) return; const o = sim.city.open.s[shown.n].last, g = sim.city[real("guarded")].s[shown.n].last, attack = sim.attacks[shown.n] ?? null;
     const first = (city) => (attack && !sim.live ? data.runs[attack][city][shown.n].during[0] : null), A = first("open") ?? o, B = first(real("guarded")) ?? g, key = `${shown.n}${attack}${rule}${sim.live ? A?.effect + "" + B?.effect + B?.attempts?.length : ""}`;
+    // reporound: ok, proof() sends every text through its esc()
     if (!A || !B || shown.key === key) return; shown.key = key; const p = $("#proof"); p.innerHTML = proof(data, shown.n, attack, A, B, !!sim.live); p.hidden = false; p.scrollTop = 0; p.querySelector(".x").onclick = closeProof;
   }
   function closeProof() { shown = null; $("#proof").hidden = true; }

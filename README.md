@@ -14,7 +14,7 @@ Two cities. Both are run by the same AI app: five services ask an AI model what 
 
 AI is starting to do real jobs, and most demos only show the day when everything works. I built a tool that breaks AI apps ([ChaosLLM](https://github.com/elijaharasavilli/chaosllm)) and a tool that protects them ([Pointsman](https://github.com/elijaharasavilli/pointsman)). Blackout lets you see in seconds what both of them do.
 
-## What you can do
+## Features: what you can do
 
 - **Watch the story** and see one broken answer turn off a whole city.
 - **Attack it yourself** with eight failures: silence, overload, a blank page, an answer cut in half, a rogue order, a nonsense number, a confident lie and a total outage.
