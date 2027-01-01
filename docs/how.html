@@ -22,6 +22,11 @@ code { font: 400 .87em ui-monospace, Consolas, monospace; } table { border-colla
 <body>
 <header><a href="./">Blackout</a><h1>The city is a picture. The failures are real.</h1></header>
 <main>
+<section><h2>Three names to know</h2><div>
+<p><b>ChaosLLM</b> is the attacker. It breaks AI answers on purpose, to test an app.</p>
+<p><b>Pointsman</b> is the guard. It checks each answer and asks a second AI when one is no good.</p>
+<p><b>The safety rule</b> sits in the app itself. It checks if a plan makes sense before the city obeys it.</p>
+</div></section>
 <section><h2>One small app runs both cities</h2><div>
 <p>Each service asks an AI model what to do, reads the answer and does it. This is the whole decision, and it is written the way many first versions are:</p>
 <pre>reply = httpx.post(f"{base_url}/chat/completions", <b>timeout=None</b>, json=...)

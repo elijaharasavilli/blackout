@@ -83,11 +83,13 @@ async function start() {
   function setView(v) { view = v; $$("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v))); }
   function go(on) { // leave the past: on = continue from the moment you are looking at
     if (look !== null && on) { sim.rewind(look); if (sim.live) { post("api/attack", { service: "*", attack: null }).then(() => Object.entries(sim.attacks).forEach(([service, attack]) => post("api/attack", { service, attack }))); } scored = sim.city.open.dark !== null; sound.back(); logAt = sim.log.length; }
-    look = null; $("#scrub").value = 1; $("#onward").hidden = true; paused = false; $("#pause").textContent = "Pause"; hint();
+    look = null; $("#scrub").value = 1; $("#onward").hidden = true; play(); hint();
   }
-  function fresh() { if (sim.live) post("api/attack", { service: "*", attack: null }); sim.reset(); scored = false; look = null; logAt = 0; reel = null; demo = null; $("#onward").hidden = true; $("#scrub").value = 1; arm(null); closeProof(); }
+  const play = () => { paused = false; for (const q of ["#pause", "#hold"]) $(q).textContent = "Pause"; }; // a pause ends with the screen it was made in
+  function menu(open) { $("#menu").hidden = !open; $("#more").setAttribute("aria-expanded", String(open)); $("#more").textContent = open ? "Close" : "More"; }
+  function fresh() { play(); if (sim.live) post("api/attack", { service: "*", attack: null }); sim.reset(); scored = false; look = null; logAt = 0; reel = null; demo = null; $("#onward").hidden = true; $("#scrub").value = 1; arm(null); closeProof(); }
   function setMode(m) {
-    if (m === mode) return; const was = mode; mode = m; body.dataset.mode = m; closeProof(); if (report) clearReport();
+    if (m === mode) return; const was = mode; mode = m; body.dataset.mode = m; play(); look = null; menu(false); closeProof(); if (report) clearReport();
     if (m === "title") { sim = makeSim(false); setView("open"); eye.go(HERO, 3); }
     if (m === "protect") { setView("both"); ["load", "ride", "visit"].includes(was) ? eye.jump(PLACES.over) : eye.go(PLACES.over, 3.2); protect.begin(); }
     setRule(false); if (!["play", "visit"].includes(m) || !["ride", "visit", "play"].includes(was)) setStorm(false);
@@ -102,27 +104,29 @@ async function start() {
   $("#sound").onclick = () => hear(!sound.on); try { $("#ears").checked = localStorage.getItem("blackout-sound") !== "0"; } catch { /* keep the default */ }
   document.addEventListener("visibilitychange", () => { if (sound.ac && sound.on) document.hidden ? sound.ac.suspend() : sound.ac.resume(); });
   $("#ears").onchange = (e) => { if (sound.on || e.target.checked) hear(e.target.checked); else try { localStorage.setItem("blackout-sound", "0"); } catch { /* fine */ } };
-  $("#rule").onclick = () => { setRule(!rule); if (view === "open") setView("both"); hint(rule ? "The app on the right now checks each plan before it obeys. Try the confident lie." : "The rule is off. Pointsman is alone again."); };
-  $("#storm").onclick = $("#rainy").onclick = $("#rainy2").onclick = () => { setStorm(!wantStorm); $("#menu").hidden = true; };
-  $("#cut").onclick = $("#cut2").onclick = () => { const off = !!sim.attacks.power; if (off) { sim.calm(); sound.back(); } else { sim.attack("power", "nonsense"); sound.attack(); } for (const q of ["#cut", "#cut2"]) $(q).textContent = off ? "Cut the power" : "Bring back the light"; };
+  $("#rule").onclick = () => { setRule(!rule); if (view === "open") setView("both"); hint(rule ? "The guarded app now checks each plan before it obeys. Try the confident lie." : "The rule is off. Pointsman is alone again."); };
+  $("#storm").onclick = $("#rainy").onclick = $("#rainy2").onclick = () => { setStorm(!wantStorm); menu(false); };
+  $("#cut").onclick = $("#cut2").onclick = () => { const off = !!sim.attacks.power; if (off) { sim.calm(); sound.back(); } else { sim.attack("power", "nonsense"); sound.attack(); } for (const q of ["#cut", "#cut2"]) $(q).textContent = off ? "Cut the power" : "Bring back the light"; if (!arriving) $("#spot p").textContent = off ? SPOTS[spot].line : "The power is failing. The lights go out district by district, wait a few seconds."; };
   // look closer: from place to place, turn and zoom as you like
-  let spot = 0; const wall = finder(city.map.boxes);
+  let spot = 0, arriving = false; const wall = finder(city.map.boxes);
   const towns = TOWNS.map((t) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: t }); b.onclick = () => visit(SPOTS.findIndex((s) => s.city === t)); $("#towns").append(b); return b; });
-  function visit(i, jump) { spot = (i + SPOTS.length) % SPOTS.length; const s = SPOTS[spot]; sound.click(); if (jump) eye.jump(s.at); else eye.go(s.at, 3.6); towns.forEach((b, k) => b.setAttribute("aria-pressed", String(TOWNS[k] === s.city))); $("#spot").classList.add("off"); setTimeout(() => { $("#spot h2").textContent = `${s.title}, ${s.city}`; $("#spot p").textContent = s.line; $("#spot").classList.remove("off"); }, 260); }
+  function visit(i, jump) { spot = (i + SPOTS.length) % SPOTS.length; const s = SPOTS[spot]; sound.click(); if (jump) eye.jump(s.at); else eye.go(s.at, 3.6); towns.forEach((b, k) => b.setAttribute("aria-pressed", String(TOWNS[k] === s.city))); arriving = true; $("#spot").classList.add("off"); $("#spot h2").textContent = `On the way to ${s.city}`; $("#spot p").textContent = "\u00a0"; if (jump) arrive(); }
+  function arrive() { arriving = false; const s = SPOTS[spot]; $("#spot h2").textContent = `${s.title}, ${s.city}`; $("#spot p").textContent = s.line; $("#spot").classList.remove("off"); } // the name comes when the camera is there
   $("#next").onclick = () => visit(spot + 1); $("#prev").onclick = () => visit(spot - 1);
   // protect the city: spend a few coins, then watch the evening
   const protect = makeProtect({ sound, services: data.services, wanted: Math.floor(+query.get("evening")) || 0, swap: (s) => { sim = s; logAt = 0; } });
   $("#quality").onclick = () => { const all = Object.keys(QUALITY); setQuality(all[(all.indexOf($("#quality").dataset.now ?? "auto") + 1) % all.length]); }; setInterval(() => { $("#quality").title = `${Math.round(fps)} pictures a second at the moment`; }, 1000);
-  $("#party").onclick = () => { $("#menu").hidden = true; party(); };
-  $("#watch").onclick = () => { $("#menu").hidden = true; const m = machine[hard]; if (!m) return hint("The machine is still thinking. Try again in a few seconds."); fresh(); if (sim.live) { sim = makeSim(false); fresh(); } setView("both"); demo = { moves: m.moves, from: sim.t + 2, next: 0, seconds: m.seconds }; hint("The machine is about to attack."); };
+  $("#party").onclick = () => { menu(false); party(); };
+  $("#watch").onclick = () => { menu(false); const m = machine[hard]; if (!m) return hint("The machine is still thinking. Try again in a few seconds."); fresh(); if (sim.live) { sim = makeSim(false); fresh(); } setView("both"); demo = { moves: m.moves, from: sim.t + 2, next: 0, seconds: m.seconds }; hint("The machine is about to attack."); };
   $("#pause").onclick = () => { if (look !== null) return go(false); paused = !paused; $("#pause").textContent = paused ? "Play" : "Pause"; };
+  $("#hold").onclick = () => { paused = !paused; $("#hold").textContent = paused ? "Go on" : "Pause"; };
   $("#calm").onclick = () => { if (look !== null) go(false); if (sim.live) post("api/attack", { service: "*", attack: null }); sim.calm(); if (report) clearReport(); sound.back(); hint("The attacks stopped. Watch the lights come back."); };
   $("#scrub").oninput = (e) => { const k = +e.target.value, a = sim.past[0].t; if (k > 0.995) return go(false); look = a + (sim.t - a) * k; $("#pause").textContent = "Back to now"; $("#onward").hidden = false; hint(`${(sim.t - look).toFixed(1)} seconds ago`); };
-  $("#onward").onclick = () => go(true); $("#more").onclick = () => { const m = $("#menu"); m.hidden = !m.hidden; $("#more").setAttribute("aria-expanded", String(!m.hidden)); };
-  $("#again").onclick = () => { fresh(); $("#menu").hidden = true; hint(); };
-  $("#hard").onclick = () => { hard = !hard; $("#hard").setAttribute("aria-pressed", String(hard)); fuses[0][1].disabled = hard; $("#menu").hidden = true; fresh(); hint(hard ? "Hard mode: black out the open city, but the power grid is off limits." : undefined); };
-  addEventListener("keydown", (e) => { if (e.target.matches("input") || e.ctrlKey || e.metaKey) return; if (e.key === "Escape") { arm(null); closeProof(); $("#menu").hidden = true; } if (mode === "visit" && ["ArrowRight", "ArrowLeft"].includes(e.key)) visit(spot + (e.key === "ArrowRight" ? 1 : -1)); if (mode !== "play") return; const i = +e.key - 1; if (attacks[i]) arm(attacks[i][0]); if (e.key === " " && e.target === body) { e.preventDefault(); $("#pause").click(); } });
-  addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu, #more")) $("#menu").hidden = true; });
+  $("#onward").onclick = () => go(true); $("#more").onclick = () => menu($("#menu").hidden);
+  $("#again").onclick = () => { fresh(); menu(false); hint(); };
+  $("#hard").onclick = () => { hard = !hard; $("#hard").setAttribute("aria-pressed", String(hard)); fuses[0][1].disabled = hard; menu(false); fresh(); hint(hard ? "New evening. Hard mode: black out the open city, but the power grid is off limits." : "New evening. Hard mode is off."); };
+  addEventListener("keydown", (e) => { if (e.target.matches("input") || e.ctrlKey || e.metaKey) return; if (e.key === "Escape") { arm(null); closeProof(); menu(false); } if (mode === "visit" && ["ArrowRight", "ArrowLeft"].includes(e.key)) visit(spot + (e.key === "ArrowRight" ? 1 : -1)); if (mode !== "play") return; const i = +e.key - 1; if (attacks[i]) arm(attacks[i][0]); if (e.key === " " && e.target === body) { e.preventDefault(); $("#pause").click(); } });
+  addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu, #more")) menu(false); });
 
   // turning the city: drag, two fingers or the wheel
   const fingers = new Map(); let spread = 0, moved = 0;
@@ -135,7 +139,7 @@ async function start() {
   if (!film) try { const w = new Worker(new URL("./machine.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { machine[e.data.hard] = e.data; if (e.data.hard) w.terminate(); if (mode === "play" && !weapon && !Object.keys(sim.attacks).length && !demo && !beat) hint(); }; w.postMessage(data); } catch { /* no worker, no opponent */ }
 
   // ------------------------------------------------------------------ your own ChaosLLM report as a city
-  $("#report").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; $("#menu").hidden = true; if (!f) return; try { showReport(JSON.parse(await f.text())); } catch { hint("That file is not a ChaosLLM report. Make one with: chaosllm run \"python app.py\" -o report.json"); } };
+  $("#report").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; menu(false); if (!f) return; try { showReport(JSON.parse(await f.text())); } catch { hint("That file is not a ChaosLLM report. Make one with: chaosllm run \"python app.py\" -o report.json"); } };
   function showReport(r) {
     if (!Array.isArray(r.results) || typeof r.score !== "number") throw Error("no report"); fresh(); setView("open"); const kind = (s) => (/rate|quota|context|overflow/.test(s) ? 4 : /slow|hang|stream/.test(s) ? 3 : /tool|empty|choices|reply/.test(s) ? 2 : /web|rag|mcp/.test(s) ? 1 : 0), all = [[], [], [], [], []];
     const counted = r.results.filter((x) => x.verdict !== "NOT_TRIGGERED"); for (const x of counted) all[/^(web|rag|mcp)/.test(x.name) ? 1 : kind(x.name)].push(x.passed ? 1 : 0);
@@ -203,7 +207,7 @@ async function start() {
   addEventListener("pointermove", (e) => { hand.tx = e.clientX / innerWidth; hand.ty = 1 - e.clientY / innerHeight; hand.moved = clock; }, { passive: true });
   function moments(dt) {
     // the opening: a black city, one strike of lightning, then the light comes back
-    if (dawn < 5.2) { const was = dawn; dawn += dt; if (dawn < 1.3) storm = 1; if (was === 0) { document.body.classList.add("dawn"); } if (was < 0.55 && dawn >= 0.55) { bolt = { at: clock, next: clock + 99, az: 0.16, seed: 4.2 }; sound.thunder(); } if (was < 3.3 && dawn >= 3.3) document.body.classList.remove("dawn"); if (mode !== "title") { dawn = 9; document.body.classList.remove("dawn"); } }
+    if (dawn < 5.2) { const was = dawn; dawn += dt; if (dawn < 1.3) storm = 1; if (was === 0) { document.body.classList.add("dawn"); } if (was < 0.55 && dawn >= 0.55) { bolt = { at: clock, next: clock + 99, az: 0.16, seed: 4.2 }; sound.thunder(); } if (was < 1.6 && dawn >= 1.6) document.body.classList.remove("dawn"); if (mode !== "title") { dawn = 9; document.body.classList.remove("dawn"); } }
     const on = mode === "title" && clock - hand.moved < 1.6 && dawn > 4 ? 1 : 0; hand.k += (on - hand.k) * (1 - Math.exp(-dt * (on ? 9 : 2.2))); const q = 1 - Math.exp(-dt * 8); hand.x += (hand.tx - hand.x) * q; hand.y += (hand.ty - hand.y) * q;
     const f = clock - fireAt, n = Math.floor((f - 1.1) / 0.46) + 1; if (f < 14 && n > popped && popped < 20) { popped = n; sound.pop(Math.sin(n * 2.3) * 0.7); }
   }
@@ -225,15 +229,16 @@ async function start() {
     weather(dt); if (mode === "ride") { const was = flight; flight += dt; if (was < 16 && flight >= 16) setStorm(true); }
     if (demo && look === null) { while (demo.next < demo.moves.length && sim.t >= demo.from + demo.next) { const [s, a] = demo.moves[demo.next++]; sim.attack(s, a); sound.attack(); hint(`The machine: ${data.attacks[a].title.toLowerCase()} on ${data.services[s].title.toLowerCase()}.`); } if (sim.score("open") !== null) { hint(`The machine needed ${sim.score("open").toFixed(1)} seconds. Press More and start a new evening to try it yourself.`); demo = null; scored = true; } }
     if (mode === "story") {
-      storyT += dt; while (act < story.acts.length && storyT >= story.acts[act][0]) { story.acts[act][1](game); act++; }
+      if (!paused) storyT += dt; $("#far").style.width = `${Math.min(100, (storyT / story.end) * 100)}%`; while (act < story.acts.length && storyT >= story.acts[act][0]) { story.acts[act][1](game); act++; }
       const l = story.line(storyT), key = l ? l[0] : ""; if (key !== $("#line").dataset.k) { $("#line").dataset.k = key; $("#line").style.opacity = l && l[2] ? 1 : 0; if (l?.[2]) $("#line").textContent = l[2]; $("#proofline").textContent = l?.[3] ?? ""; $("#proofline").className = l?.[4] ?? ""; }
       if (storyT > story.end && !film) setMode("play");
     }
-    if (reel) { reel.t += dt / reel.secs; const k = Math.min(1, reel.t), e = k * k * (3 - 2 * k); reel.now = reel.from + (reel.to - reel.from) * e; if (k >= 1) { sim.rewind(reel.to); logAt = sim.log.length; reel = null; } }
+    if (reel && !paused) { reel.t += dt / reel.secs; const k = Math.min(1, reel.t), e = k * k * (3 - 2 * k); reel.now = reel.from + (reel.to - reel.from) * e; if (k >= 1) { sim.rewind(reel.to); logAt = sim.log.length; reel = null; } }
     const want = view === "both" ? 1 : 0; split += (want - split) * (1 - Math.exp(-dt * 4.2)); if (Math.abs(want - split) < 0.002) split = want;
     const wantTitle = mode === "title" || mode === "load" ? 1 : mode === "story" ? story.title(storyT) : 0; titleOn += (wantTitle - titleOn) * (1 - Math.exp(-dt * 2.4)); if (titleOn < 0.003) titleOn = 0;
     if (report) report.now = report.now.map((v, i) => v + (report.power[i] - v) * (1 - Math.exp(-dt * 0.7)));
     eye.step(dt, ["play", "visit", "protect"].includes(mode) && !calmMotion); if (mode === "title" && !eye.fly && !calmMotion) { eye.now = HERO.map((x, i) => x + (i === 0 ? Math.sin(clock * 0.16) * 9 : i === 1 ? Math.sin(clock * 0.11) * 3 : 0)); }
+    if (arriving && !eye.fly) arrive();
     listen(); if (sound.on) hearCity();
     if (mode === "play" && !scored && !report && !demo && look === null && sim.score("open") !== null && sim.t - sim.city.open.dark > 2.6) { scored = true; if (!film) { const m = machine[hard]; card(); if (m && !beat && sim.score("open") < m.seconds - 0.05 || beat && sim.score("open") < beat) { party(); hint("You were faster! Look at the sky."); setTimeout(() => $("#score").showModal(), 7000); } else $("#score").showModal(); } }
   }

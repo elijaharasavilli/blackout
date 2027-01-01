@@ -12,9 +12,9 @@ export function makeStory(data) {
   ];
   const lines = [
     [0.8, 5.4, "One city. Five AI agents run it."], [6.2, 11.4, "They decide about power, water, hospital beds, trains and money."], [12, 17.6, "There is no person in between. The app asks, the AI answers, and the city does it."],
-    [18.6, 23.2, "Now one answer comes back broken."], [23.4, 28.4, "", `The power plant asked how much to make.\nThe AI answered:  ${broken.arguments}`, "bad"], [29, 34, "The app trusted the AI. It crashed, and nobody runs the grid."], [38.6, 44.5, "One broken answer. The whole city."], [45.4, 51.6, "Go back."],
-    [57.8, 63.5, "Two cities. The same app, the same attack. The right one has a guard called Pointsman."], [67, 72.6, "", `Pointsman looked at the answer first: "${good.attempts[0].detail}"\nIt threw the answer away and asked a second AI. All of it took ${took} seconds.`, "good"], [73.6, 79, "Same attack. Still lit."],
-    [80, 86.5, "But no guard is perfect. A lie that sounds normal gets through."], [92.4, 97.2, "So the app on the right got one rule of its own: check the plan before you obey."], [99, 105.4, "", rule.join("\n"), "good"], [106.4, 111.6, "Now the lie fails too."], [112.8, 117.4, "Test your AI before the world does."], [118, 200, "Your turn."],
+    [18.6, 23.2, "Now one answer comes back broken."], [23.4, 28.4, "", `The power plant asked how much to make.\nThe AI answered:  ${broken.arguments}`, "bad"], [29, 34, "The app trusted the AI. It crashed, and nobody runs the grid."], [38.6, 44.5, "One broken answer. The whole city."], [45.4, 51.6, "Now go back in time, to before the attack."],
+    [57.8, 63.5, "Two cities. The same app, the same attack. The second one has a guard called Pointsman."], [67, 72.6, "", `Pointsman looked at the answer first: "${good.attempts[0].detail}"\nIt threw the answer away and asked a second AI. All of it took ${took} seconds.`, "good"], [73.6, 79, "Same attack. Still lit."],
+    [80, 86.5, "But no guard is perfect. A lie that sounds normal gets through."], [92.4, 97.2, "So the guarded app got one rule of its own: check the plan before you obey."], [99, 105.4, "", rule.join("\n"), "good"], [106.4, 111.6, "Now the lie fails too."], [112.8, 117.4, "Test your AI before the world does."], [118, 200, "Your turn."],
   ];
   return {
     end: 121,

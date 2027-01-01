@@ -108,3 +108,12 @@ dialog { margin: auto; border: 0; background: #0b0d12; color: var(--paper); padd
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
 #play .time button { min-height: 28px; }
+#veil { display: grid; place-items: center; } #veil p { color: var(--dim); font-size: 17px; }
+body[data-mode=title] #sound { display: none; } /* the switch on this page does the same */
+#title .which { font-size: 15px; color: #d8d0c2; margin: 0; }
+.gauge b::after { content: " lit"; font-size: .42em; font-weight: 600; letter-spacing: 0; }
+#bar { width: min(360px, 100%); height: 3px; border-radius: 2px; background: rgba(243, 236, 224, .22); } #far { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--lamp); }
+.key { margin-left: 10px; white-space: nowrap; } .key em { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 5px 0 6px; background: var(--lamp); } .key em.g { background: var(--guard); }
+#menu small { display: block; font-size: 13px; color: var(--dim); } #menu { max-width: min(330px, calc(100vw - 24px)); }
+@media (max-width: 760px) { #title .which { font-size: 14px; margin: 14px 0 0; } #fuses { flex-wrap: wrap; } #fuses legend { display: block; font-size: 12.5px; margin: 0 0 2px; } #play .time button { min-height: 38px; } .time { row-gap: 4px; } }
+@media (max-width: 760px) and (max-height: 760px) { #title { bottom: 20px; } #title p:not(.which) { display: none; } #title h1 { font-size: 30px; margin-bottom: 14px; } #title .row { gap: 10px 20px; } #title .big { padding: 11px 22px; } #title .which { margin-top: 10px; } .ears { margin-top: 10px; } } /* a phone with the browser's bars: keep the word on the skyline free */

@@ -8,7 +8,7 @@ export function makeProtect({ sound, services, swap, wanted }) {
   let data = null, e = null, set = 0, part = "choose", k = 0, light = 0, open = 0, steps = 0, sim = null, cards = [], coming = [], fast = false;
   const coins = () => e.coins - cost(data, set);
   function show() {
-    document.body.dataset.part = part; $("#protect p").replaceChildren(part === "choose" ? `Evening ${e.n}${e.n === tonight() ? ", the same one for everybody today" : ""}. Six attacks are coming. Spend your ` : `Evening ${e.n}. `, ...(part === "choose" ? [el("b", { textContent: `${e.coins} coins` }), " and see if your city survives."] : [set ? names(data, set).join(", ") : "No protection at all. Brave."]));
+    document.body.dataset.part = part; $("#protect p").replaceChildren(part === "choose" ? `Evening ${e.n}${e.n === tonight() ? ", the same one for everybody today" : ", picked by chance"}. Six attacks are coming. Spend your ` : `Evening ${e.n}. `, ...(part === "choose" ? [el("b", { textContent: `${e.coins} coins` }), " and see if your city survives."] : [set ? names(data, set).join(", ") : "No protection at all. Brave."]));
     cards.forEach((c, i) => { const has = (set >> i) & 1, p = data.protections[i]; c.setAttribute("aria-pressed", String(!!has)); c.disabled = !has && p.cost > coins(); });
     $("#coins").textContent = part === "choose" ? `${coins()} of ${e.coins} coins left` : ""; $("#begin").textContent = part === "choose" ? "Start the evening" : fast ? "Normal speed" : "Faster"; $("#other").textContent = part === "choose" ? "Another evening" : "Stop";
   }

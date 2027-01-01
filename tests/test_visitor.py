@@ -141,6 +141,63 @@ def test_story_can_be_skipped(visitor):
     assert v.see("blackout.mode") == "play"
 
 
+def test_a_pause_ends_with_its_screen(visitor):
+    v = visitor.open()
+    v.press("Attack it myself")
+    v.wait(2)
+    v.press("Pause")
+    v.press("More")
+    assert v.see("document.querySelector('#more').getAttribute('aria-expanded')") == "true"
+    v.press("Start a new evening")
+    assert v.see("document.querySelector('#more').getAttribute('aria-expanded')") == "false"
+    v.wait(2)
+    assert v.see("blackout.sim.t") > 1, "the new evening stands still"
+    v.press("Pause")
+    v.see("blackout.setMode('visit')")
+    v.wait(5)
+    v.press("Cut the power")
+    v.wait(40)
+    assert v.see("blackout.sim.alive('open')") < 0.1, "the power cut does nothing"
+
+
+def test_the_machine_plays_after_a_pause(visitor):
+    v = visitor.open()
+    v.press("Attack it myself")
+    v.see("fetch('/data/runs.json').then(r=>r.json()).then(d=>import('/js/machine.js').then(()=>{"
+          "blackout.machine[false]={moves:[['power','cut'],['water','cut'],['bank','cut']],seconds:10}}))")
+    v.wait(1)
+    v.press("Pause")
+    v.press("More")
+    v.press("Watch the machine play")
+    v.wait(6)
+    assert v.see("Object.keys(blackout.sim.attacks).length") == 3
+
+
+def test_the_film_can_be_paused(visitor):
+    v = visitor.open()
+    v.press("Show me")
+    v.wait(6)
+    v.press("Pause")
+    at = v.see("blackout.storyT")
+    v.wait(3)
+    assert v.see("blackout.storyT") == at
+    v.press("Go on")
+    v.wait(3)
+    assert v.see("blackout.storyT") > at + 2
+    assert v.outside() == []
+
+
+def test_the_name_comes_when_the_camera_is_there(visitor):
+    v = visitor.open()
+    v.press("Look closer")
+    v.wait(5)
+    v.press("Back")
+    v.wait(1)
+    assert v.page.locator("#spot h2").text_content() == "On the way to Dubai"
+    v.wait(4)
+    assert v.page.locator("#spot h2").text_content() == "The sail, Dubai"
+
+
 def test_helicopter(visitor):
     v = visitor.open()
     v.press("Take the helicopter")
